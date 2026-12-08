@@ -217,7 +217,7 @@ func testClientDefaultsAndSettings() {
     testing.assertEqual(withTimeout($c, 5000).timeoutMs, 5000);
     testing.assertEqual(withRetries($c, 0).retries, 0);
     testing.assertEqual(withMaxBytes($c, 65536).maxBytes, 65536);
-    testing.assertTrue(withTls($c, http.TlsOptions{skipVerify: true}).tls.skipVerify);
+    testing.assertTrue(withTls($c, net.TLSOptions{skipVerify: true}).tls.skipVerify);
     testing.assertEqual(withOrganization($c, "org-1").organization, "org-1");
     testing.assertEqual(withProject($c, "proj_1").project, "proj_1");
     testing.assertEqual(withHeader($c, "X-Title", "demo").headers["X-Title"], "demo");

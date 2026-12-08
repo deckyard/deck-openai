@@ -105,7 +105,7 @@ the API's own fields.
 | `organization as string` | the `OpenAI-Organization` header, `""` for none |
 | `project as string` | the `OpenAI-Project` header, `""` for none |
 | `headers as map of string to string` | more headers for every request |
-| `tls as http.TlsOptions` | certificate checks for https |
+| `tls as net.TLSOptions` | certificate checks for https |
 | `allowPlainHttp as bool` | plain http to another machine allowed |
 | `timeoutMs as int` | the deadline of one attempt |
 | `retries as int` | retries on 408, 409, 429, 5xx, a network failure before the request was sent |

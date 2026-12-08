@@ -31,7 +31,7 @@ $router = openai.withHeader($router, "X-Title", "my tool");
 `withHeader` adds a header to every request (OpenRouter's `HTTP-Referer`
 and `X-Title`, a gateway's own); the headers the client sets itself are
 refused. A server behind a private CA takes its certificate with
-`openai.withTls($c, http.TlsOptions{caCert: fs.readBytes("ca.pem")})`.
+`openai.withTls($c, net.TLSOptions{caCert: fs.readBytes("ca.pem")})`.
 
 Each server implements its own subset: a field one does not know is
 ignored or refused with a 400, a model name is the server's own

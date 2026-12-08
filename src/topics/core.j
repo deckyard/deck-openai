@@ -85,7 +85,7 @@ def const LOOPBACK as list of string init ["127.0.0.1", "localhost", "[::1]"];
  * @field organization {string} the `OpenAI-Organization` header, `""` for none
  * @field project {string} the `OpenAI-Project` header, `""` for none
  * @field headers {map of string to string} more headers sent with every request
- * @field tls {http.TlsOptions} certificate checks for an `https` URL
+ * @field tls {net.TLSOptions} certificate checks for an `https` URL
  * @field allowPlainHttp {bool} whether plain `http` to another machine is allowed (the key then crosses the network in clear)
  * @field timeoutMs {int} how long one attempt may take
  * @field retries {int} how many times a failed attempt is retried (408, 409, 429, 5xx, a network failure before the request was sent)
@@ -100,7 +100,7 @@ export def struct Client {
     organization as string,
     project as string,
     headers as map of string to string,
-    tls as http.TlsOptions,
+    tls as net.TLSOptions,
     allowPlainHttp as bool,
     timeoutMs as int,
     retries as int,
@@ -281,7 +281,7 @@ export func client(apiKey as string) {
         organization: "",
         project: "",
         headers: {},
-        tls: http.TlsOptions{},
+        tls: net.TLSOptions{},
         allowPlainHttp: false,
         timeoutMs: DEFAULT_TIMEOUT_MS,
         retries: DEFAULT_RETRIES,
@@ -445,10 +445,10 @@ export func withPlainHttp(c as Client) {
  * with a certificate from a private CA.
  *
  * @param c {Client} the client
- * @param tls {http.TlsOptions} the options (`caCert`, `skipVerify`)
+ * @param tls {net.TLSOptions} the options (`caCert`, `skipVerify`)
  * @return {Client} the client
  */
-export func withTls(c as Client, tls as http.TlsOptions) {
+export func withTls(c as Client, tls as net.TLSOptions) {
     $c.tls = $tls;
     return $c;
 }
@@ -631,7 +631,7 @@ func exchange(c as Client, method as string, url as string, body as string, what
     def headers as map of string to string init headersOf($c, $body != "");
     def timeoutMs as int init $c.timeoutMs;
     def maxBytes as int init $c.maxBytes;
-    def tls as http.TlsOptions init $c.tls;
+    def tls as net.TLSOptions init $c.tls;
     def t as task of http.BytesResponse init spawn {
         return http.sendBytes(
             $method,
@@ -1173,16 +1173,13 @@ export func call(c as Client, method as string, path as string, body as json.Val
 # httpOptions is the http.Options a positional timeout, body cap and TLS
 # setting stand for: a timeout of 0 means no idle timeout, as it did for the
 # positional calls.
-func httpOptions(timeoutMs as int, maxBytes as int, tls as http.TlsOptions) {
+func httpOptions(timeoutMs as int, maxBytes as int, tls as net.TLSOptions) {
     def o as http.Options;
     $o.timeoutMs = $timeoutMs;
     if ($timeoutMs == 0) {
         $o.timeoutMs = math.MAX_INT;
     }
     $o.maxBytes = $maxBytes;
-    def t as net.TLSOptions;
-    $t.skipVerify = $tls.skipVerify;
-    $t.caCert = $tls.caCert;
-    $o.tlsOptions = $t;
+    $o.tlsOptions = $tls;
     return $o;
 }
