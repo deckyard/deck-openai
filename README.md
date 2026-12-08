@@ -14,6 +14,8 @@ on 408, 409, 429, 5xx and a refused connection, never resending a request
 the server may have received; errors carry the server's
 status, type, code, the wait it asked for and its rate-limit headers.
 
+This deck is part of [Deckyard](https://github.com/deckyard), community decks for [Jennifer](https://jennifer-lang.dev/).
+
 **[Documentation](https://deckyard.github.io/deck-openai/)**
 
 ## Install
