@@ -68,7 +68,7 @@ the API's own fields.
 | `addTool(request, tool)` | `json.Value` | offer one tool (function, or a custom tool built with `json`) |
 | `addTools(request, tools)` | `json.Value` | offer several tools |
 | `setSchema(request, name, schema, strict)` | `json.Value` | ask for structured output (`response_format` `json_schema`) |
-| `chat(c, request)` | `json.Value` | `POST /chat/completions`; streaming is refused |
+| `chat(c, request)` | `json.Value` | `POST /chat/completions`; a request with `stream` is refused (`openStream`) |
 | `text(reply)` | `string` | the first choice's text, `""` for none |
 | `refusal(reply)` | `string` | why the model refused, `""` when it did not |
 | `finishReason(reply)` | `string` | `stop`, `length`, `tool_calls`, `content_filter` |
@@ -83,6 +83,15 @@ the API's own fields.
 | `runTools(c, request, handler, maxTurns)` | `ToolRun` | the tool loop; `handler(name, input)` returns a `json.Value`; stops after `maxTurns` requests with `stopped` `"maxTurns"` |
 | `runToolsWith(c, request, handler, context, maxTurns)` | `ToolRun` | the same, `handler(name, input, context)` gets a read-only context |
 | `toolError(message)` | `json.Value` | a result a handler returns to tell the model the call failed: `{"error": message}` |
+
+## Streaming
+
+| Function | Returns | Does |
+|---|---|---|
+| `openStream(c, request)` | `Stream` | `POST /chat/completions` with `stream` (and `stream_options.include_usage` unless set); returns once the event stream began; never retried |
+| `next(s)` | `Chunk` | the next piece; reassign `$s = $ch.stream`; `done` at `[DONE]` |
+| `closeStream(s)` | `null` | end a stream early (safe twice) |
+| `streamReply(s)` | `json.Value` | the whole reply of a done stream, as `chat` returns it |
 
 ## Embeddings
 
@@ -164,3 +173,45 @@ the API's own fields.
 | `calls as int` | the tool calls run |
 | `usage as Usage` | the tokens of all its requests, summed |
 | `stopped as string` | `""` when the model finished, `"maxTurns"` when the loop stopped there (the last calls answered, the conversation continuable) |
+
+### `Stream`
+
+| Field | Meaning |
+|---|---|
+| `events as sse.Stream` | the event stream under it |
+| `what as string` | the request, for messages |
+| `key as string` | the client's key, masked in messages |
+| `head as json.Value` | the chunks' fields other than `choices` and `usage` |
+| `calls as list of json.Value` | the tool calls so far, without their arguments |
+| `arguments as list of string` | each tool call's arguments so far |
+| `content as string` | the text so far |
+| `reasoning as string` | the reasoning text so far |
+| `refusal as string` | the refusal so far |
+| `finish as string` | the finish reason, once sent |
+| `usage as json.Value` | the `usage` object, once sent; JSON `null` before |
+| `reply as json.Value` | the whole reply, once `done` |
+| `done as bool` | whether `[DONE]` has arrived |
+
+### `Chunk`
+
+| Field | Meaning |
+|---|---|
+| `text as string` | answer text that arrived, `""` for none |
+| `reasoning as string` | reasoning text that arrived, `""` for none |
+| `refusal as string` | refusal text that arrived, `""` for none |
+| `toolCalls as list of ToolCallDelta` | tool call pieces that arrived |
+| `finishReason as string` | `stop`, `length`, `tool_calls`, `content_filter` in the chunk that says so; `""` otherwise |
+| `usage as Usage` | the tokens used, when `hasUsage` |
+| `hasUsage as bool` | whether this chunk carries the usage |
+| `done as bool` | the reply has ended |
+| `stream as Stream` | the stream to read on from |
+
+### `ToolCallDelta`
+
+| Field | Meaning |
+|---|---|
+| `index as int` | which tool call of the reply, from 0 |
+| `id as string` | the call's id, in its first piece |
+| `name as string` | the function's name, in its first piece |
+| `type as string` | `function` or `custom`, in its first piece |
+| `arguments as string` | the next piece of the arguments (or a custom tool's input) |

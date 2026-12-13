@@ -9,6 +9,7 @@
 
 - [Chat](chat.md)
 - [Tools](tools.md)
+- [Streaming](streaming.md)
 - [Embeddings](embeddings.md)
 - [Servers](servers.md)
 

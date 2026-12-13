@@ -6,7 +6,7 @@
 ## Scope
 
 `@deckyard/openai` is a client for the OpenAI™-compatible HTTP API: Chat
-Completions with tools and structured output, a tool loop, embeddings,
+Completions with tools and structured output, streamed or whole, a tool loop, embeddings,
 model listing, and `call` for any other endpoint. The base URL is
 settable, so one client talks to OpenAI, Azure™ OpenAI and the servers that
 implement the same API: Ollama™, vLLM™, the llama.cpp™ server, LM Studio™,
@@ -22,10 +22,6 @@ three is planned as its own deck.
 
 Out of scope, on purpose:
 
-- **Streaming.** The API streams over server-sent events, which the bundled
-  `http` cannot read incrementally yet. A request with `stream: true` is
-  refused. Streaming becomes a deck addition once the interpreter has a
-  streaming `http` and an `sse` module.
 - **The Responses API** (`/responses`), OpenAI's newer interface with
   server-side state and built-in tools. It is a separate surface, a later
   addition; `call` reaches it meanwhile.
@@ -83,6 +79,19 @@ Out of scope, on purpose:
   path and adds `api-version` to every request; `AZURE_API_VERSION` is the
   last dated GA version. A Microsoft™ Entra™ ID token goes as a bearer token
   through `client` and `withBaseUrl`.
+- **Streaming beside `chat`, not inside it.** `openStream`, `next`,
+  `closeStream` and `streamReply` read Chat Completions over the bundled
+  `sse` module; `chat` refuses a request with `stream` set. A chunk is one
+  event with something in it, typed (`Chunk`, `ToolCallDelta`) rather
+  than the raw delta, and `streamReply` assembles the reply `chat` would
+  have returned, so the readers, `addReply` and a tool loop of the
+  caller's own work on a streamed reply unchanged. The names match the
+  sibling decks and `@deckyard/llm`. `stream_options.include_usage` is
+  set unless the request has `stream_options`, so the usage arrives. One
+  choice only: `n` other than 1 is refused, and a chunk for another
+  choice is malformed. A stream must end with `[DONE]`; one that ends
+  before is kind `"closed"`, even after a finish reason, since the usage
+  may still be due.
 - **Retries are the deck's own**, not those of `http.send`, because the
   API's `retry-after-ms` header and the safety rule below need them.
 
@@ -137,6 +146,13 @@ Callers match `kind` and the fields, never the message.
   a server closing before or during its reply), since the server may have
   carried it out and a repeated POST could be billed twice. The loop is
   bounded by `withRetries` (0 to 10, default 2) and by `maxTurns`.
+- **Streams.** A stream is never retried, not even a 429: the caller
+  decides from `retryAfterMs`. The client's `maxBytes` caps the whole
+  stream and `sse` one event (16 MiB), both kind `"limit"`; the timeout is
+  the longest wait for the next byte (a whole-reply deadline would cut off
+  long generations), and a reply may have at most 1024 tool calls. An
+  `error` event after the stream began is an `OpenaiError` with status
+  200, the key masked in its text.
 
 ## Testing and validation
 
@@ -159,6 +175,13 @@ and checked that each ends as kind `"limit"`, `"timeout"` or an
 `OpenaiError`, and profiled a 100-turn tool loop (linear), a 2 MB reply
 and 200 embeddings of 1536 dimensions.
 
+Streaming is tested against the same fake answering `text/event-stream`
+bodies in OpenAI's chunk format: text, reasoning and refusal pieces,
+parallel tool calls with their arguments in pieces, the usage chunk, Azure
+paths, a refused stream (not retried), a 200 that is not an event stream,
+an error event, a stream ending before `[DONE]`, malformed chunks and the
+cap. It has not been run against a live server yet.
+
 ## Known limitations and open questions
 
 - Reading embeddings sent as JSON numbers costs about 2 microseconds per
@@ -172,11 +195,11 @@ and 200 embeddings of 1536 dimensions.
 
 ## Dependencies on the interpreter
 
-The deck needs an interpreter at or above its floor, and uses these core
-features: the bundled `http` module's byte responses, body cap and its
+The floor is 0.30.0, the current release. Streaming alone needs 0.29.0,
+the first release with the streaming `http` (`http.openStream`) and the
+`sse` module (M30.9) that `openStream` reads with. The deck uses these core features: the bundled `http` module's byte responses, body cap and its
 refusal of injected headers; `task.waitTimeout` and task cancellation for
 the deadline; transport failures as `net.NetError` with `sent` and
 `replied` (M28.65) for the retry rule; decoder caps thrown as kind
-`"limit"` (M28.68); `net.abort` for the tests' real resets. Streaming waits
-for the streaming `http` and `sse` work (M30.9); a bulk number reader for
-JSON embeddings is M29.8.
+`"limit"` (M28.68); `net.abort` for the tests' real resets. A bulk number
+reader for JSON embeddings is M29.8.

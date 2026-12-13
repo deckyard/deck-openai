@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.30.0
 # pragma-jennifer-capability: net
 
 /**
@@ -12,8 +12,8 @@
  * llama.cpp server, LM Studio, OpenRouter, Groq, Mistral, Together.
  *
  * Requests and replies are `json.Value` documents in the API's own field
- * names; helpers build the common parts and read the reply. No streaming:
- * a reply arrives whole.
+ * names; helpers build the common parts and read the reply. A reply
+ * arrives whole from `chat`, or piece by piece from `openStream` and `next`.
  *
  * Every request has a deadline and a reply cap, and is retried on 408,
  * 409, 429, 5xx and a network failure before the request was sent, honouring
@@ -33,6 +33,7 @@
  * | `chat` | `chat`, request builders, reply readers |
  * | `tools` | `runTools`, `runToolsWith`: the tool loop |
  * | `embeddings` | `embeddings`, `embed`, `vectors` |
+ * | `stream` | `openStream`, `next`, `closeStream`, `streamReply`: streamed chat completions |
  *
  * @module openai
  * @see https://platform.openai.com/docs/api-reference/chat
@@ -57,8 +58,10 @@ use task;
 use time;
 
 import "http.j" as http;
+import "sse.j" as sse;
 
 include "topics/core.j";
 include "topics/chat.j";
 include "topics/tools.j";
 include "topics/embeddings.j";
+include "topics/stream.j";

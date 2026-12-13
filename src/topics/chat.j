@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.30.0
 
 # openai - chat: Chat Completions, the builders of a request and the readers
 # of a reply. Spliced into openai.j via include.
@@ -68,7 +68,7 @@ func checkRequest(request as json.Value, what as string) {
  *   def req as json.Value init openai.newRequest("gpt-5.4-mini");
  *   $req = json.set($req, "/max_completion_tokens", 500);
  */
-export func newRequest(model as string) {
+export func newRequest(model as string) as json.Value {
     if ($model == "") {
         fail("newRequest: the model is empty");
     }
@@ -88,7 +88,7 @@ export func newRequest(model as string) {
  * @param content {string} the text
  * @return {json.Value} the request
  */
-export func addMessage(request as json.Value, role as string, content as string) {
+export func addMessage(request as json.Value, role as string, content as string) as json.Value {
     checkRequest($request, "addMessage");
     if (not lists.contains(ROLES, $role)) {
         fail("addMessage: the role is system, developer, user or assistant, got " + shown($role));
@@ -109,7 +109,7 @@ export func addMessage(request as json.Value, role as string, content as string)
  * @param reply {json.Value} the reply of `chat`
  * @return {json.Value} the request
  */
-export func addReply(request as json.Value, reply as json.Value) {
+export func addReply(request as json.Value, reply as json.Value) as json.Value {
     checkRequest($request, "addReply");
     return json.append($request, "/messages", assistantMessage($reply, toolCalls($reply)));
 }
@@ -123,7 +123,7 @@ export func addReply(request as json.Value, reply as json.Value) {
  * @param result {json.Value} what the tool returned
  * @return {json.Value} the request
  */
-export func addToolResult(request as json.Value, id as string, result as json.Value) {
+export func addToolResult(request as json.Value, id as string, result as json.Value) as json.Value {
     checkRequest($request, "addToolResult");
     if ($id == "") {
         fail("addToolResult: the tool call id is empty");
@@ -154,7 +154,7 @@ export func addToolResult(request as json.Value, id as string, result as json.Va
  *   def weather as json.Value init openai.tool("get_weather", "Current weather for a city",
  *       json.decode('{"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}'));
  */
-export func tool(name as string, description as string, parameters as json.Value) {
+export func tool(name as string, description as string, parameters as json.Value) as json.Value {
     if (not regex.matches(TOOL_NAME, $name)) {
         fail("tool: a tool name is 1 to 64 letters, digits, _ and -, got " + shown($name));
     }
@@ -182,7 +182,7 @@ export func tool(name as string, description as string, parameters as json.Value
  * @return {json.Value} the tool with `function.strict` true
  * @throws {OpenaiError} when the value is not a function tool
  */
-export func withStrict(tool as json.Value) {
+export func withStrict(tool as json.Value) as json.Value {
     checkTool($tool, false, "withStrict");
     return json.set($tool, "/function/strict", true);
 }
@@ -215,7 +215,7 @@ func checkTool(tool as json.Value, custom as bool, what as string) {
  * @param tool {json.Value} the tool
  * @return {json.Value} the request
  */
-export func addTool(request as json.Value, tool as json.Value) {
+export func addTool(request as json.Value, tool as json.Value) as json.Value {
     checkRequest($request, "addTool");
     checkTool($tool, true, "addTool");
     def req as json.Value init $request;
@@ -232,7 +232,7 @@ export func addTool(request as json.Value, tool as json.Value) {
  * @param tools {list of json.Value} the tools, as `tool` builds them
  * @return {json.Value} the request
  */
-export func addTools(request as json.Value, tools as list of json.Value) {
+export func addTools(request as json.Value, tools as list of json.Value) as json.Value {
     def req as json.Value init $request;
     for (def t in $tools) {
         $req = addTool($req, $t);
@@ -252,7 +252,7 @@ export func addTools(request as json.Value, tools as list of json.Value) {
  * @param text {string} the instructions
  * @return {json.Value} the request
  */
-export func withSystem(request as json.Value, text as string) {
+export func withSystem(request as json.Value, text as string) as json.Value {
     checkRequest($request, "withSystem");
     def msg as json.Value init json.map();
     $msg = json.set($msg, "/role", "system");
@@ -272,7 +272,7 @@ export func withSystem(request as json.Value, text as string) {
  * @param text {string} the text
  * @return {json.Value} the request
  */
-export func addUserText(request as json.Value, text as string) {
+export func addUserText(request as json.Value, text as string) as json.Value {
     return addMessage($request, "user", $text);
 }
 
@@ -287,7 +287,11 @@ export func addUserText(request as json.Value, text as string) {
  * @param strict {bool} whether the output must follow the schema exactly (OpenAI then needs `additionalProperties: false` and every property in `required`)
  * @return {json.Value} the request
  */
-export func setSchema(request as json.Value, name as string, schema as json.Value, strict as bool) {
+export func setSchema(
+    request as json.Value,
+    name as string,
+    schema as json.Value,
+    strict as bool) as json.Value {
     checkRequest($request, "setSchema");
     if (not regex.matches(TOOL_NAME, $name)) {
         fail("setSchema: a schema name is 1 to 64 letters, digits, _ and -, got " + shown($name));
@@ -307,8 +311,8 @@ export func setSchema(request as json.Value, name as string, schema as json.Valu
 
 /**
  * Send a Chat Completions request (`POST /chat/completions`) and return
- * the reply. Streaming is refused: it needs an SSE reader `http` does not
- * have yet.
+ * the reply. A request with `stream` set is refused: `openStream` streams
+ * a reply.
  *
  * @param c {Client} the client
  * @param request {json.Value} the request, as `newRequest` and the `add*` functions build it, or any JSON map in the API's fields
@@ -318,13 +322,13 @@ export func setSchema(request as json.Value, name as string, schema as json.Valu
  *   def reply as json.Value init openai.chat($c, $req);
  *   io.printf("%s\n", openai.text($reply));
  */
-export func chat(c as Client, request as json.Value) {
+export func chat(c as Client, request as json.Value) as json.Value {
     checkRequest($request, "chat");
     if (json.typeOf($request, "/model") != "string" or json.asString($request, "/model") == "") {
         fail("chat: the request names no model");
     }
     if (json.typeOf($request, "/stream") == "bool" and json.asBool($request, "/stream")) {
-        fail("chat: streaming is not supported; leave stream out");
+        fail("chat: the request sets stream; use openStream for a streamed reply");
     }
     def model as string init json.asString($request, "/model");
     def what as string init "chat " + shown($model);
@@ -365,7 +369,7 @@ func messageAt(reply as json.Value, what as string) {
  * @return {string} the text
  * @throws {OpenaiError} when the reply has no message
  */
-export func text(reply as json.Value) {
+export func text(reply as json.Value) as string {
     def at as string init messageAt($reply, "text") + "/content";
     if (json.typeOf($reply, $at) != "list") {
         return textAt($reply, $at, "text");
@@ -387,7 +391,7 @@ export func text(reply as json.Value) {
  * @param reply {json.Value} the reply of `chat`
  * @return {string} the refusal, `""` when the model did not refuse
  */
-export func refusal(reply as json.Value) {
+export func refusal(reply as json.Value) as string {
     return textAt($reply, messageAt($reply, "refusal") + "/refusal", "refusal");
 }
 
@@ -398,7 +402,7 @@ export func refusal(reply as json.Value) {
  * @param reply {json.Value} the reply of `chat`
  * @return {string} the reason, `""` when the server does not say
  */
-export func finishReason(reply as json.Value) {
+export func finishReason(reply as json.Value) as string {
     messageAt($reply, "finishReason");
     return textAt($reply, "/choices/0/finish_reason", "finishReason");
 }
@@ -418,7 +422,7 @@ export func finishReason(reply as json.Value) {
  * @throws {OpenaiError} when a call is malformed: no id or name, or a type other than function or custom
  * @throws {Error} kind "limit" when arguments nest deeper or hold more values than `json.decode` reads
  */
-export func toolCalls(reply as json.Value) {
+export func toolCalls(reply as json.Value) as list of ToolCall {
     return callsOf($reply, DEFAULT_MAX_TOOL_INPUT);
 }
 
@@ -613,7 +617,7 @@ func callMessage(call as ToolCall) {
  * @param reply {json.Value} the reply of `chat`, or of `embeddings`
  * @return {Usage} the counts, 0 where the server does not say; `totalTokens` the sum when it does not say
  */
-export func usage(reply as json.Value) {
+export func usage(reply as json.Value) as Usage {
     def what as string init "usage";
     def u as Usage init Usage{
         inputTokens: intAt($reply, "/usage/prompt_tokens", $what),
@@ -637,7 +641,7 @@ export func usage(reply as json.Value) {
  * @throws {OpenaiError} when the model refused, ran out of tokens (`finish_reason` `length`), or the text is not JSON
  * @throws {Error} kind "limit" when the text nests too deep or holds too many values for `json.decode`
  */
-export func parsed(reply as json.Value) {
+export func parsed(reply as json.Value) as json.Value {
     def why as string init refusal($reply);
     if ($why != "") {
         fail("parsed: the model refused: " + cleaned($why, 300));

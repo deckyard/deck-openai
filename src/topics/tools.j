@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.30.0
 
 # openai - tools: the tool loop. Send the request, run every tool call of the
 # reply through a handler, add the results, repeat until the model answers
@@ -38,7 +38,7 @@ export def struct ToolRun {
  * @example
  *   return openai.toolError("no weather for " + $city);
  */
-export func toolError(message as string) {
+export func toolError(message as string) as json.Value {
     return json.map({"error": $message});
 }
 
@@ -104,7 +104,11 @@ func sumUsage(a as Usage, b as Usage) {
  *   def run as openai.ToolRun init openai.runTools($c, $req, weather, 5);
  *   io.printf("%s\n", openai.text($run.reply));
  */
-export func runTools(c as Client, request as json.Value, handler as func, maxTurns as int) {
+export func runTools(
+    c as Client,
+    request as json.Value,
+    handler as func,
+    maxTurns as int) as ToolRun {
     def none as json.Value;
     return toolLoop($c, $request, $handler, $none, false, $maxTurns);
 }
@@ -129,7 +133,7 @@ export func runToolsWith(
     request as json.Value,
     handler as func,
     context as json.Value,
-    maxTurns as int) {
+    maxTurns as int) as ToolRun {
     return toolLoop($c, $request, $handler, $context, true, $maxTurns);
 }
 

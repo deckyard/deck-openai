@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.30.0
 
 # openai - core: the client and its settings, Azure, the HTTP exchange with
 # its deadline, cap and retries, errors, JSON readers, `models` and `call`.
@@ -271,7 +271,7 @@ func baseOf(url as string, what as string) {
  *   def c as openai.Client init openai.client(os.getEnv("OPENAI_API_KEY"));
  *   def local as openai.Client init openai.withBaseUrl(openai.client(""), "http://127.0.0.1:11434/v1");
  */
-export func client(apiKey as string) {
+export func client(apiKey as string) as Client {
     checkHeaderValue($apiKey, "the API key");
     return Client{
         baseUrl: DEFAULT_BASE_URL,
@@ -303,7 +303,7 @@ export func client(apiKey as string) {
  * @return {Client} the client
  * @throws {OpenaiError} when the URL is not an absolute http(s) URL without query or fragment
  */
-export func withBaseUrl(c as Client, url as string) {
+export func withBaseUrl(c as Client, url as string) as Client {
     $c.baseUrl = baseOf($url, "a base URL");
     return $c;
 }
@@ -321,7 +321,7 @@ export func withBaseUrl(c as Client, url as string) {
  * @example
  *   def az as openai.Client init openai.azure("https://myres.openai.azure.com", os.getEnv("AZURE_OPENAI_API_KEY"));
  */
-export func azure(endpoint as string, apiKey as string) {
+export func azure(endpoint as string, apiKey as string) as Client {
     def c as Client init client($apiKey);
     $c.baseUrl = azureEndpoint($endpoint) + "/openai/v1";
     $c.keyHeader = "api-key";
@@ -340,7 +340,7 @@ export func azure(endpoint as string, apiKey as string) {
  * @return {Client} the client
  * @throws {OpenaiError} when the endpoint or the version is malformed
  */
-export func azureVersioned(endpoint as string, apiKey as string, apiVersion as string) {
+export func azureVersioned(endpoint as string, apiKey as string, apiVersion as string) as Client {
     if (not regex.matches(API_VERSION, $apiVersion)) {
         fail("an api-version is YYYY-MM-DD with an optional -preview, got " + shown($apiVersion));
     }
@@ -374,7 +374,7 @@ func azureEndpoint(endpoint as string) {
  * @param id {string} the organization id, such as `org-...`; `""` for none
  * @return {Client} the client
  */
-export func withOrganization(c as Client, id as string) {
+export func withOrganization(c as Client, id as string) as Client {
     checkHeaderValue($id, "the organization");
     $c.organization = $id;
     return $c;
@@ -387,7 +387,7 @@ export func withOrganization(c as Client, id as string) {
  * @param id {string} the project id, such as `proj_...`; `""` for none
  * @return {Client} the client
  */
-export func withProject(c as Client, id as string) {
+export func withProject(c as Client, id as string) as Client {
     checkHeaderValue($id, "the project");
     $c.project = $id;
     return $c;
@@ -405,7 +405,7 @@ export func withProject(c as Client, id as string) {
  * @param value {string} its value
  * @return {Client} the client
  */
-export func withHeader(c as Client, name as string, value as string) {
+export func withHeader(c as Client, name as string, value as string) as Client {
     if (not regex.matches(HEADER_NAME, $name)) {
         fail("a header name is 1 to 64 token characters, got " + shown($name));
     }
@@ -435,7 +435,7 @@ export func withHeader(c as Client, name as string, value as string) {
  * @param c {Client} the client
  * @return {Client} the client
  */
-export func withPlainHttp(c as Client) {
+export func withPlainHttp(c as Client) as Client {
     $c.allowPlainHttp = true;
     return $c;
 }
@@ -448,7 +448,7 @@ export func withPlainHttp(c as Client) {
  * @param tls {net.TLSOptions} the options (`caCert`, `skipVerify`)
  * @return {Client} the client
  */
-export func withTls(c as Client, tls as net.TLSOptions) {
+export func withTls(c as Client, tls as net.TLSOptions) as Client {
     $c.tls = $tls;
     return $c;
 }
@@ -460,7 +460,7 @@ export func withTls(c as Client, tls as net.TLSOptions) {
  * @param ms {int} 1000 to 86400000 milliseconds
  * @return {Client} the client
  */
-export func withTimeout(c as Client, ms as int) {
+export func withTimeout(c as Client, ms as int) as Client {
     checkRange($ms, 1000, 86400000, "the timeout");
     $c.timeoutMs = $ms;
     return $c;
@@ -475,7 +475,7 @@ export func withTimeout(c as Client, ms as int) {
  * @param n {int} 0 (no retries) to 10
  * @return {Client} the client
  */
-export func withRetries(c as Client, n as int) {
+export func withRetries(c as Client, n as int) as Client {
     checkRange($n, 0, 10, "the retries");
     $c.retries = $n;
     return $c;
@@ -490,7 +490,7 @@ export func withRetries(c as Client, n as int) {
  * @param most {int} 65536 to 1073741824 bytes
  * @return {Client} the client
  */
-export func withMaxBytes(c as Client, most as int) {
+export func withMaxBytes(c as Client, most as int) as Client {
     checkRange($most, 65536, 1073741824, "the largest reply");
     $c.maxBytes = $most;
     return $c;
@@ -507,7 +507,7 @@ export func withMaxBytes(c as Client, most as int) {
  * @param most {int} 1024 to 1073741824 bytes
  * @return {Client} the client
  */
-export func withMaxToolInput(c as Client, most as int) {
+export func withMaxToolInput(c as Client, most as int) as Client {
     checkRange($most, 1024, 1073741824, "the largest tool input");
     $c.maxToolInput = $most;
     return $c;
@@ -1116,7 +1116,7 @@ export def struct Model {
  *       io.printf("%s\n", $m.id);
  *   }
  */
-export func models(c as Client) {
+export func models(c as Client) as list of Model {
     def what as string init "models";
     def v as json.Value init send($c, "GET", urlOf($c, "/models", ""), "", $what);
     def out as list of Model init [];
@@ -1154,7 +1154,7 @@ export func models(c as Client) {
  * @example
  *   def m as json.Value init openai.call($c, "GET", "/models/gpt-5.4-mini", json.decode("null"));
  */
-export func call(c as Client, method as string, path as string, body as json.Value) {
+export func call(c as Client, method as string, path as string, body as json.Value) as json.Value {
     if (not lists.contains(["GET", "POST", "PUT", "PATCH", "DELETE"], $method)) {
         fail("call: the method is GET, POST, PUT, PATCH or DELETE, got " + shown($method));
     }

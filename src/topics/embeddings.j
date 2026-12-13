@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.30.0
 
 # openai - embeddings: the embeddings request and its vectors. Spliced into
 # openai.j via include.
@@ -18,7 +18,7 @@ export def const MAX_INPUTS as int init 2048;
  * @return {json.Value} the reply: `data[].embedding`, `usage`
  * @throws {OpenaiError} when the request names no model, the server refuses it, or the reply has no data
  */
-export func embeddings(c as Client, request as json.Value) {
+export func embeddings(c as Client, request as json.Value) as json.Value {
     if (json.typeOf($request) != "map" or json.typeOf($request, "/model") != "string" or
         json.asString($request, "/model") == "") {
         fail("embeddings: a request is a JSON map naming a model");
@@ -49,7 +49,7 @@ export func embeddings(c as Client, request as json.Value) {
  * @example
  *   def vs as list of list of float init openai.embed($c, "text-embedding-3-small", ["red", "green"]);
  */
-export func embed(c as Client, model as string, inputs as list of string) {
+export func embed(c as Client, model as string, inputs as list of string) as list of list of float {
     checkRange(len($inputs), 1, MAX_INPUTS, "the number of inputs");
     for (def s in $inputs) {
         if ($s == "") {
@@ -76,7 +76,7 @@ export func embed(c as Client, model as string, inputs as list of string) {
  * @return {list of list of float} the vectors
  * @throws {OpenaiError} when an entry has no vector, an empty one or one holding something else than numbers, or the indexes are not 0 to n-1 once each
  */
-export func vectors(reply as json.Value) {
+export func vectors(reply as json.Value) as list of list of float {
     def what as string init "vectors";
     def n as int init listAt($reply, "/data", $what);
     # where each index is in the list: -1 until seen

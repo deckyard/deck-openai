@@ -16,6 +16,8 @@ endpoint.
   reasoning models.
 - [Tools](tools.md): tool definitions, the tool loop, passing context to a
   handler, a loop of your own.
+- [Streaming](streaming.md): replies piece by piece as the model writes
+  them, put together into a whole reply at the end.
 - [Embeddings](embeddings.md): vectors of texts, base64, large batches.
 - [Servers](servers.md): base URLs, the quirks of each server, Azure, `call`.
 - [Cheatsheet](cheatsheet.md): every export.
@@ -166,10 +168,6 @@ after a long generation may still be billed.
 
 ## Not in this version
 
-- **Streaming.** All these APIs stream over server-sent events, which the
-  bundled `http` cannot read incrementally yet. M30.9 adds a streaming
-  `http` and an `sse` module; streaming then becomes a deck addition. A
-  request with `stream: true` is refused.
 - **The Responses API** (`/responses`), OpenAI's newer interface with
   server-side conversation state, built-in tools (web and file search, code
   interpreter, computer use) and reasoning items carried between turns. It
