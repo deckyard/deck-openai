@@ -79,7 +79,9 @@ io.printf("%s\n%d tokens, %d of the prompt from the cache\n", openai.text($reply
 ## A conversation
 
 `addReply` adds the reply's message as the assistant's turn, keeping only
-the fields a request carries (role, content, tool calls, refusal), so the
+the fields a request carries (role, content, tool calls, refusal, and the
+`reasoning_content` that DeepSeek and other servers want back in a tool
+loop), so the
 next request goes on from it:
 
 ```jennifer

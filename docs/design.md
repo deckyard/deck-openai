@@ -17,8 +17,8 @@ It is one of three LLM decks, one per vendor API (`@deckyard/anthropic`,
 `@deckyard/gemini`), rather than one generic deck: the wire formats differ
 in every part a client touches (where the system prompt goes, how tool
 arguments arrive, error shapes, auth headers), and a common facade would
-hide what each vendor does well. A provider-neutral `llm` facade over the
-three is planned as its own deck.
+hide what each vendor does well. The provider-neutral facade over the
+three is the `@deckyard/llm` deck.
 
 Out of scope, on purpose:
 
@@ -184,9 +184,6 @@ cap. It has not been run against a live server yet.
 
 ## Known limitations and open questions
 
-- Reading embeddings sent as JSON numbers costs about 2 microseconds per
-  number; base64, the default of `embed`, avoids it. A bulk number reader
-  in `json` would remove it.
 - `toolCalls` takes no client, so it applies the default tool input cap;
   a larger input is read from `raw` with `json.decode` when wanted.
 - Multi-turn audio (`audio.id` in the assistant turn) is not carried by
@@ -195,11 +192,10 @@ cap. It has not been run against a live server yet.
 
 ## Dependencies on the interpreter
 
-The floor is 0.30.0, the current release. Streaming alone needs 0.29.0,
+The floor is 0.30.0. Streaming alone needs 0.29.0,
 the first release with the streaming `http` (`http.openStream`) and the
 `sse` module (M30.9) that `openStream` reads with. The deck uses these core features: the bundled `http` module's byte responses, body cap and its
 refusal of injected headers; `task.waitTimeout` and task cancellation for
 the deadline; transport failures as `net.NetError` with `sent` and
 `replied` (M28.65) for the retry rule; decoder caps thrown as kind
-`"limit"` (M28.68); `net.abort` for the tests' real resets. A bulk number
-reader for JSON embeddings is M29.8.
+`"limit"` (M28.68); `net.abort` for the tests' real resets.
