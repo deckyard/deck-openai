@@ -62,6 +62,10 @@ func testEmbedChecksTheCount() {
 
 func testVectorsInIndexOrder() {
     testing.assertEqual(vectors(json.decode(EMBED_SWAPPED)), [[1.0, 1.5], [2.0, 2.5]]);
+    # a whole number in the list is read as a float, as the API may send 0
+    testing.assertEqual(
+        vectors(json.decode('{"data": [{"embedding": [0, -2, 0.5], "index": 0}]}')),
+        [[0.0, -2.0, 0.5]]);
     for (def bad in [
         '{"data": [{"embedding": [1.0], "index": 1}]}',
         '{"data": [{"embedding": [1.0], "index": 0}, {"embedding": [2.0], "index": 0}]}',

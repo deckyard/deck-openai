@@ -120,16 +120,12 @@ func vectorAt(entry as json.Value, what as string) {
     if ($t != "list") {
         fail($what + ": an embedding is " + $t + ", not a vector");
     }
-    def e as json.Value init json.get($entry, "/embedding");
-    def n as int init json.length($e);
-    if ($n == 0) {
+    if (json.length($entry, "/embedding") == 0) {
         fail($what + ": an embedding is an empty list");
     }
     def v as list of float init [];
     try {
-        for (def j in 0..$n) {
-            $v[] = json.asFloat($e, "/" + convert.toString($j));
-        }
+        $v = json.asFloats($entry, "/embedding");
     } catch (err) {
         if (lists.contains(["limit", "timeout", "closed", "cancelled"], $err.kind)) {
             throw $err;
