@@ -16,11 +16,13 @@ def const MAX_STREAM_CALLS as int init 1024;
  * @field events {sse.Stream} the event stream under it
  * @field what {string} the request, for messages
  * @field key {string} the client's API key, masked in messages
- * @field head {json.Value} the chunks' fields other than `choices` and `usage`, as they arrived (`id`, `model`, `created`, ...)
+ * @field head {json.Value} the chunks' fields other than `choices` and `usage`, as they arrived
+ *   (`id`, `model`, `created`, ...)
  * @field calls {list of json.Value} the tool calls so far, their arguments not yet set
  * @field arguments {list of string} each tool call's arguments (or custom input) so far
  * @field content {string} the message's text so far
- * @field reasoning {string} the reasoning text so far (`reasoning_content`, or `reasoning` as some servers name it)
+ * @field reasoning {string} the reasoning text so far (`reasoning_content`, or `reasoning` as some
+ *   servers name it)
  * @field refusal {string} the refusal so far
  * @field finish {string} the finish reason, once sent
  * @field usage {json.Value} the `usage` object, once sent; JSON `null` before
@@ -51,7 +53,8 @@ export def struct Stream {
  * @field id {string} the call's id, `""` after its first piece
  * @field name {string} the function's name, `""` after its first piece
  * @field type {string} `function`, or `custom` for a custom tool, in the first piece; `""` after it
- * @field arguments {string} the next piece of the arguments (or of a custom tool's input), `""` for none
+ * @field arguments {string} the next piece of the arguments (or of a custom tool's input), `""` for
+ *   none
  */
 export def struct ToolCallDelta {
     index as int,
@@ -70,7 +73,8 @@ export def struct ToolCallDelta {
  * @field reasoning {string} reasoning text that arrived, `""` for none
  * @field refusal {string} refusal text that arrived, `""` for none
  * @field toolCalls {list of ToolCallDelta} tool call pieces that arrived
- * @field finishReason {string} why the model stopped, in the chunk that says so: `stop`, `length`, `tool_calls`, `content_filter`; `""` otherwise
+ * @field finishReason {string} why the model stopped, in the chunk that says so: `stop`, `length`,
+ *   `tool_calls`, `content_filter`; `""` otherwise
  * @field usage {Usage} the tokens used, in the last chunk before the end (`hasUsage`)
  * @field hasUsage {bool} whether this chunk carries the usage
  * @field done {bool} whether the reply has ended (`[DONE]`); everything else is then empty
@@ -101,7 +105,9 @@ export def struct Chunk {
  * @param c {Client} the client
  * @param request {json.Value} the request, as for `chat`
  * @return {Stream} the stream
- * @throws {OpenaiError} when the request is malformed (no model, `n` other than 1), the client would send the key over plain http to another machine, or the server refuses the request (its status, type, code and wait, as from `chat`)
+ * @throws {OpenaiError} when the request is malformed (no model, `n` other than 1), the client
+ *   would send the key over plain http to another machine, or the server refuses the request (its
+ *   status, type, code and wait, as from `chat`)
  * @throws {Error} kind "net" (a `net.NetError`, unchanged), "timeout", "limit" or "cancelled"
  * @example
  *   def s as openai.Stream init openai.openStream($c, $req);
@@ -207,8 +213,10 @@ func streamFailure(
  *
  * @param s {Stream} the stream, from `openStream` or the last chunk
  * @return {Chunk} the piece and the stream to read on from
- * @throws {OpenaiError} when the server sends an error event (status 200, its type and code) or a malformed chunk
- * @throws {Error} kind "closed" when the stream ends before `[DONE]`; "limit" for an event over 16 MiB or a stream over the client's `maxBytes`; "timeout", "net" and "cancelled" unchanged
+ * @throws {OpenaiError} when the server sends an error event (status 200, its type and code) or a
+ *   malformed chunk
+ * @throws {Error} kind "closed" when the stream ends before `[DONE]`; "limit" for an event over 16
+ *   MiB or a stream over the client's `maxBytes`; "timeout", "net" and "cancelled" unchanged
  * @example
  *   while (true) {
  *       def ch as openai.Chunk init openai.next($s);
@@ -301,7 +309,8 @@ func chunkOf(s as Stream, ev as sse.Event) as Chunk {
     if (json.typeOf($v) != "map") {
         fail($st.what + ": an event is a " + json.typeOf($v) + ", not an object");
     }
-    if ($ev.event == "error" or json.has($v, "/error")) {
+    def hasError as bool init not lists.contains(["missing", "null"], json.typeOf($v, "/error"));
+    if ($ev.event == "error" or $hasError) {
         throw eventError($st, $v);
     }
     def ch as Chunk init emptyChunk($st, false);
@@ -344,7 +353,7 @@ func chunkOf(s as Stream, ev as sse.Event) as Chunk {
 func choiceTaken(ch as Chunk, c as json.Value) as Chunk {
     def out as Chunk init $ch;
     def st as Stream init $out.stream;
-    if (json.typeOf($c, "/index") == "int" and json.asInt($c, "/index") != 0) {
+    if (json.typeOf($c, "/index") == "int" and intAt($c, "/index", $st.what) != 0) {
         fail($st.what + ": a chunk holds a choice other than the first");
     }
     $out.text = $out.text + stringAt($c, "/delta/content");
@@ -441,7 +450,7 @@ func toolDelta(s as Stream, d as json.Value) as ToolCallDelta {
     if (json.typeOf($d, "/index") != "int") {
         fail($s.what + ": a tool call piece has no index");
     }
-    def i as int init json.asInt($d, "/index");
+    def i as int init intAt($d, "/index", $s.what);
     if ($i < 0 or $i > len($s.calls)) {
         fail(io.sprintf("%s: a tool call piece's index %d is out of order", $s.what, $i));
     }

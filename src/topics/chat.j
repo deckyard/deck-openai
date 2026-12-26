@@ -16,8 +16,12 @@ def const ROLES as list of string init ["system", "developer", "user", "assistan
  *
  * @field id {string} the call's id, which the tool result names
  * @field name {string} the tool's name
- * @field input {json.Value} a function's arguments parsed, a JSON map; a custom tool's input as a JSON string; JSON `null` when the model wrote something else than a JSON object (malformed arguments) or the input is over the cap (`withMaxToolInput`, for `toolCalls` `DEFAULT_MAX_TOOL_INPUT`)
- * @field raw {string} the arguments as the model wrote them (`function.arguments`), or a custom tool's input
+ * @field input {json.Value} a function's arguments parsed, a JSON map; a custom tool's input as a
+ *   JSON string; JSON `null` when the model wrote something else than a JSON object (malformed
+ *   arguments) or the input is over the cap (`withMaxToolInput`, for `toolCalls`
+ *   `DEFAULT_MAX_TOOL_INPUT`)
+ * @field raw {string} the arguments as the model wrote them (`function.arguments`), or a custom
+ *   tool's input
  * @field type {string} `function`, or `custom` for a custom tool (free-text input)
  */
 export def struct ToolCall {
@@ -31,11 +35,16 @@ export def struct ToolCall {
 /**
  * The tokens a request used.
  *
- * @field inputTokens {int} all the tokens of the prompt, those read from the cache included (`prompt_tokens`, which counts them)
- * @field outputTokens {int} the tokens generated, reasoning included (`completion_tokens`, which counts it)
- * @field totalTokens {int} the server's `total_tokens`; when it sends none, `inputTokens + outputTokens`
- * @field cachedTokens {int} the prompt tokens read from the prompt cache (`prompt_tokens_details.cached_tokens`), 0 when the server does not say
- * @field reasoningTokens {int} the generated tokens spent on reasoning (`completion_tokens_details.reasoning_tokens`), 0 when the server does not say
+ * @field inputTokens {int} all the tokens of the prompt, those read from the cache included
+ *   (`prompt_tokens`, which counts them)
+ * @field outputTokens {int} the tokens generated, reasoning included (`completion_tokens`, which
+ *   counts it)
+ * @field totalTokens {int} the server's `total_tokens`; when it sends none, `inputTokens +
+ *   outputTokens`
+ * @field cachedTokens {int} the prompt tokens read from the prompt cache
+ *   (`prompt_tokens_details.cached_tokens`), 0 when the server does not say
+ * @field reasoningTokens {int} the generated tokens spent on reasoning
+ *   (`completion_tokens_details.reasoning_tokens`), 0 when the server does not say
  */
 export def struct Usage {
     inputTokens as int,
@@ -152,7 +161,8 @@ export func addToolResult(request as json.Value, id as string, result as json.Va
  * @return {json.Value} `{"type": "function", "function": {name, description, parameters}}`
  * @example
  *   def weather as json.Value init openai.tool("get_weather", "Current weather for a city",
- *       json.decode('{"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}'));
+ *       json.decode('{"type": "object", "properties": {"city": {"type": "string"}}, ' +
+ *           '"required": ["city"]}'));
  */
 export func tool(name as string, description as string, parameters as json.Value) as json.Value {
     if (not regex.matches(TOOL_NAME, $name)) {
@@ -192,7 +202,8 @@ export func withStrict(tool as json.Value) as json.Value {
  * tool).
  *
  * @param tool {json.Value} the value
- * @param custom {bool} whether a custom tool (`{"type": "custom", "custom": {"name": ...}}`) is allowed
+ * @param custom {bool} whether a custom tool (`{"type": "custom", "custom": {"name": ...}}`) is
+ *   allowed
  * @param what {string} the caller, for the message
  */
 func checkTool(tool as json.Value, custom as bool, what as string) {
@@ -203,7 +214,8 @@ func checkTool(tool as json.Value, custom as bool, what as string) {
     if ($custom and $t == "custom" and json.typeOf($tool, "/custom/name") == "string") {
         return null;
     }
-    fail($what + ": a tool is a JSON map of type function with a named function, as tool builds it");
+    fail($what + ": a tool is a JSON map of type function with a named function," +
+        " as tool builds it");
 }
 
 /**
@@ -284,7 +296,8 @@ export func addUserText(request as json.Value, text as string) as json.Value {
  * @param request {json.Value} the request
  * @param name {string} the schema's name: 1 to 64 letters, digits, `_` and `-`
  * @param schema {json.Value} the JSON Schema, an object schema
- * @param strict {bool} whether the output must follow the schema exactly (OpenAI then needs `additionalProperties: false` and every property in `required`)
+ * @param strict {bool} whether the output must follow the schema exactly (OpenAI then needs
+ *   `additionalProperties: false` and every property in `required`)
  * @return {json.Value} the request
  */
 export func setSchema(
@@ -315,9 +328,11 @@ export func setSchema(
  * a reply.
  *
  * @param c {Client} the client
- * @param request {json.Value} the request, as `newRequest` and the `add*` functions build it, or any JSON map in the API's fields
+ * @param request {json.Value} the request, as `newRequest` and the `add*` functions build it, or
+ *   any JSON map in the API's fields
  * @return {json.Value} the reply: `choices[].message`, `finish_reason`, `usage`, ...
- * @throws {OpenaiError} when the request is malformed, the server refuses it, or the reply has no choices
+ * @throws {OpenaiError} when the request is malformed, the server refuses it, or the reply has no
+ *   choices
  * @example
  *   def reply as json.Value init openai.chat($c, $req);
  *   io.printf("%s\n", openai.text($reply));
@@ -419,8 +434,10 @@ export func finishReason(reply as json.Value) as string {
  *
  * @param reply {json.Value} the reply of `chat`
  * @return {list of ToolCall} the calls, empty when there are none
- * @throws {OpenaiError} when a call is malformed: no id or name, or a type other than function or custom
- * @throws {Error} kind "limit" when arguments nest deeper or hold more values than `json.decode` reads
+ * @throws {OpenaiError} when a call is malformed: no id or name, or a type other than function or
+ *   custom
+ * @throws {Error} kind "limit" when arguments nest deeper or hold more values than `json.decode`
+ *   reads
  */
 export func toolCalls(reply as json.Value) as list of ToolCall {
     return callsOf($reply, DEFAULT_MAX_TOOL_INPUT);
@@ -615,7 +632,8 @@ func callMessage(call as ToolCall) {
  * The tokens the request used.
  *
  * @param reply {json.Value} the reply of `chat`, or of `embeddings`
- * @return {Usage} the counts, 0 where the server does not say; `totalTokens` the sum when it does not say
+ * @return {Usage} the counts, 0 where the server does not say; `totalTokens` the sum when it does
+ *   not say
  */
 export func usage(reply as json.Value) as Usage {
     def what as string init "usage";
@@ -638,8 +656,10 @@ export func usage(reply as json.Value) as Usage {
  *
  * @param reply {json.Value} the reply of `chat`
  * @return {json.Value} the decoded content
- * @throws {OpenaiError} when the model refused, ran out of tokens (`finish_reason` `length`), or the text is not JSON
- * @throws {Error} kind "limit" when the text nests too deep or holds too many values for `json.decode`
+ * @throws {OpenaiError} when the model refused, ran out of tokens (`finish_reason` `length`), or
+ *   the text is not JSON
+ * @throws {Error} kind "limit" when the text nests too deep or holds too many values for
+ *   `json.decode`
  */
 export func parsed(reply as json.Value) as json.Value {
     def why as string init refusal($reply);

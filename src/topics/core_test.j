@@ -66,7 +66,8 @@ func startFake(answers as map of string to string) {
  *
  * @param srv {httpd.Server} the server
  * @param answers {map of string to string} the answers
- * @return {list of string} each request as `METHOD path?query|Header=value|...`, a newline and the body
+ * @return {list of string} each request as `METHOD path?query|Header=value|...`, a newline and the
+ *   body
  */
 func serveFake(srv as httpd.Server, answers as map of string to string) {
     def seen as list of string init [];
@@ -345,7 +346,11 @@ func testAzureV1() {
         headOf($seen[0]),
         "POST /openai/v1/chat/completions|Content-Type=application/json|api-key=azure-key-1");
     testing.assertEqual(json.asString(bodyOf($seen[0]), "/model"), "my-gpt-deployment");
-    for (def bad in ["https://r.openai.azure.com/openai", "https://r.openai.azure.com/openai/v1/"]) {
+    def bads as list of string init [
+        "https://r.openai.azure.com/openai",
+        "https://r.openai.azure.com/openai/v1/"
+    ];
+    for (def bad in $bads) {
         try {
             azure($bad, "k");
             missed($bad);
@@ -365,7 +370,8 @@ func testAzureVersionedPaths() {
             EMBED_DOCS),
         "GET /openai/models?api-version=2024-10-21": answer(
             200,
-            '{"data": [{"id": "gpt-4o", "created_at": 1715558400, "object": "model", "status": "succeeded"}], "object": "list"}'),
+            '{"data": [{"id": "gpt-4o", "created_at": 1715558400, "object": "model",' +
+                ' "status": "succeeded"}], "object": "list"}'),
         "GET /openai/deployments?x=1&api-version=2024-10-21": answer(200, '{"data": []}')
     });
     def root as string init $f.base[..len($f.base) - 3];
@@ -381,7 +387,9 @@ func testAzureVersionedPaths() {
     testing.assertEqual(len($seen), 4);
     testing.assertEqual(
         headOf($seen[0]),
-        "POST /openai/deployments/dep-4o/chat/completions?api-version=2024-10-21|Content-Type=application/json|api-key=azure-key-2");
+        "POST " +
+            "/openai/deployments/dep-4o/chat/completions?api-version=2024-10-21|Content-Type=" +
+            "application/json|api-key=azure-key-2");
     testing.assertEqual(
         headOf($seen[3]),
         "GET /openai/deployments?x=1&api-version=2024-10-21|api-key=azure-key-2");
@@ -631,7 +639,8 @@ func serveRaw(l as net.Listener, mode as string) {
  * A chat request against a raw fake, returning its error.
  *
  * @param mode {string} the fake's mode
- * @return {list of string} the error's kind, its reason when a NetError, `sent`, `replied`, and the connections the fake accepted
+ * @return {list of string} the error's kind, its reason when a NetError, `sent`, `replied`, and the
+ *   connections the fake accepted
  */
 func rawChat(mode as string) {
     def l as net.Listener init net.listen("127.0.0.1:0");
@@ -858,7 +867,8 @@ func testCall() {
         "gpt-6-astra");
     def body as json.Value init json.map({"input": "hello"});
     testing.assertFalse(json.asBool(call($c, "POST", "/moderations", $body), "/results/0/flagged"));
-    testing.assertTrue(json.isNull(call($c, "DELETE", "/chat/completions/c1", json.decode("null"))));
+    testing.assertTrue(
+        json.isNull(call($c, "DELETE", "/chat/completions/c1", json.decode("null"))));
     def seen as list of string init stopFake($f);
     testing.assertEqual(headOf($seen[0]), "GET /v1/models/gpt-6-astra|Authorization=Bearer " + KEY);
     testing.assertEqual(
@@ -893,4 +903,35 @@ func testCall() {
     } catch (e) {
         testing.assertContains($e.message, "call: the method is GET, POST, PUT, PATCH or DELETE");
     }
+}
+
+func testARefusedUrlHidesItsPassword() {
+    for (def bad in ["https://user:pw@h.example/v1", "https://h.example/v1?sig=pw"]) {
+        try {
+            withBaseUrl(client(KEY), $bad);
+            missed($bad);
+        } catch (e) {
+            testing.assertContains($e.message, "***");
+            testing.assertFalse(strings.contains($e.message, "pw"));
+        }
+    }
+}
+
+func testIntegersPast64Bits() {
+    def big as string init "99999999999999999999999";
+    def f as Fake init startFake({
+        "GET /v1/x": answer(400, '{"error":{"message":"no","code":' + $big + '}}'),
+        "GET /v1/models": answer(200, '{"data":[{"id":"m","created":' + $big + '}]}')
+    });
+    def err as OpenaiError init callError(fakeClient($f), "/x");
+    testing.assertEqual($err.status, 400);
+    testing.assertEqual($err.code, $big);
+    try {
+        models(fakeClient($f));
+        missed("a created past 64 bits");
+    } catch (e) {
+        testing.assertEqual($e.kind, "openai");
+        testing.assertContains($e.message, "is an integer past 64 bits");
+    }
+    stopFake($f);
 }

@@ -16,7 +16,8 @@ export def const MAX_INPUTS as int init 2048;
  * @param c {Client} the client
  * @param request {json.Value} the request, a JSON map
  * @return {json.Value} the reply: `data[].embedding`, `usage`
- * @throws {OpenaiError} when the request names no model, the server refuses it, or the reply has no data
+ * @throws {OpenaiError} when the request names no model, the server refuses it, or the reply has no
+ *   data
  */
 export func embeddings(c as Client, request as json.Value) as json.Value {
     if (json.typeOf($request) != "map" or json.typeOf($request, "/model") != "string" or
@@ -45,9 +46,11 @@ export func embeddings(c as Client, request as json.Value) as json.Value {
  * @param model {string} the model, such as `text-embedding-3-small` or `all-minilm`
  * @param inputs {list of string} the texts, 1 to `MAX_INPUTS`, none empty
  * @return {list of list of float} the vectors
- * @throws {OpenaiError} when an input is empty, the server refuses, or the reply does not hold one vector per input
+ * @throws {OpenaiError} when an input is empty, the server refuses, or the reply does not hold one
+ *   vector per input
  * @example
- *   def vs as list of list of float init openai.embed($c, "text-embedding-3-small", ["red", "green"]);
+ *   def vs as list of list of float init openai.embed($c, "text-embedding-3-small",
+ *       ["red", "green"]);
  */
 export func embed(c as Client, model as string, inputs as list of string) as list of list of float {
     checkRange(len($inputs), 1, MAX_INPUTS, "the number of inputs");
@@ -74,7 +77,8 @@ export func embed(c as Client, model as string, inputs as list of string) as lis
  *
  * @param reply {json.Value} the reply of `embeddings`
  * @return {list of list of float} the vectors
- * @throws {OpenaiError} when an entry has no vector, an empty one or one holding something else than numbers, or the indexes are not 0 to n-1 once each
+ * @throws {OpenaiError} when an entry has no vector, an empty one or one holding something else
+ *   than numbers, or the indexes are not 0 to n-1 once each
  */
 export func vectors(reply as json.Value) as list of list of float {
     def what as string init "vectors";
@@ -87,7 +91,7 @@ export func vectors(reply as json.Value) as list of list of float {
     for (def i in 0..$n) {
         def index as int init $i;
         if (json.typeOf($reply, "/data/" + convert.toString($i) + "/index") == "int") {
-            $index = json.asInt($reply, "/data/" + convert.toString($i) + "/index");
+            $index = intAt($reply, "/data/" + convert.toString($i) + "/index", $what);
         }
         if ($index < 0 or $index >= $n or $order[$index] >= 0) {
             fail(io.sprintf("%s: the reply's indexes are not 0 to %d once each", $what, $n - 1));
@@ -115,7 +119,14 @@ func vectorAt(entry as json.Value, what as string) {
         if (len($raw) == 0 or len($raw) % 4 != 0) {
             fail($what + ": an embedding is not a whole number of 32-bit floats, at least one");
         }
-        return binary.readFloats("le", $raw, 0, len($raw) // 4, 4);
+        try {
+            return binary.readFloats("le", $raw, 0, len($raw) // 4, 4);
+        } catch (e) {
+            if (lists.contains(GENERIC_KINDS, $e.kind)) {
+                throw $e;
+            }
+            fail($what + ": an embedding holds NaN or infinity");
+        }
     }
     if ($t != "list") {
         fail($what + ": an embedding is " + $t + ", not a vector");

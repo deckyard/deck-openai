@@ -8,21 +8,42 @@
 # A streamed text reply as OpenAI sends it: the role first, the text in
 # pieces, the finish reason, the usage in a chunk with no choices, [DONE].
 def const TEXT_EVENTS as list of string init [
-    '{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1765000000,"model":"gpt-5.4-mini","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}',
-    '{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1765000000,"model":"gpt-5.4-mini","choices":[{"index":0,"delta":{"content":"Hello"},"finish_reason":null}]}',
-    '{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1765000000,"model":"gpt-5.4-mini","choices":[{"index":0,"delta":{"content":" there."},"finish_reason":null}]}',
-    '{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1765000000,"model":"gpt-5.4-mini","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}',
-    '{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1765000000,"model":"gpt-5.4-mini","choices":[],"usage":{"prompt_tokens":9,"completion_tokens":3,"total_tokens":12,"prompt_tokens_details":{"cached_tokens":0},"completion_tokens_details":{"reasoning_tokens":0}}}',
+    '{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1765000000,' +
+        '"model":"gpt-5.4-mini","choices":[{"index":0,"delta":{"role":"assistant","content":""},' +
+        '"finish_reason":null}]}',
+    '{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1765000000,' +
+        '"model":"gpt-5.4-mini","choices":[{"index":0,"delta":{"content":"Hello"},' +
+        '"finish_reason":null}]}',
+    '{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1765000000,' +
+        '"model":"gpt-5.4-mini","choices":[{"index":0,"delta":{"content":" there."},' +
+        '"finish_reason":null}]}',
+    '{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1765000000,' +
+        '"model":"gpt-5.4-mini","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}',
+    '{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1765000000,' +
+        '"model":"gpt-5.4-mini","choices":[],"usage":{"prompt_tokens":9,"completion_tokens":3,' +
+        '"total_tokens":12,"prompt_tokens_details":{"cached_tokens":0},' +
+        '"completion_tokens_details":{"reasoning_tokens":0}}}',
     '[DONE]'
 ];
 
 # Two parallel tool calls, their arguments in pieces.
 def const TOOL_EVENTS as list of string init [
-    '{"id":"chatcmpl-2","object":"chat.completion.chunk","created":1765000001,"model":"gpt-5.4-mini","choices":[{"index":0,"delta":{"role":"assistant","content":null,"tool_calls":[{"index":0,"id":"call_a","type":"function","function":{"name":"get_weather","arguments":""}}]},"finish_reason":null}]}',
-    '{"id":"chatcmpl-2","object":"chat.completion.chunk","created":1765000001,"model":"gpt-5.4-mini","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"city\": "}}]},"finish_reason":null}]}',
-    '{"id":"chatcmpl-2","object":"chat.completion.chunk","created":1765000001,"model":"gpt-5.4-mini","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"Paris\"}"}}]},"finish_reason":null}]}',
-    '{"id":"chatcmpl-2","object":"chat.completion.chunk","created":1765000001,"model":"gpt-5.4-mini","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"call_b","type":"function","function":{"name":"get_weather","arguments":"{\"city\": \"Oslo\"}"}}]},"finish_reason":null}]}',
-    '{"id":"chatcmpl-2","object":"chat.completion.chunk","created":1765000001,"model":"gpt-5.4-mini","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}',
+    '{"id":"chatcmpl-2","object":"chat.completion.chunk","created":1765000001,' +
+        '"model":"gpt-5.4-mini","choices":[{"index":0,"delta":{"role":"assistant","content":null,' +
+        '"tool_calls":[{"index":0,"id":"call_a","type":"function",' +
+        '"function":{"name":"get_weather","arguments":""}}]},"finish_reason":null}]}',
+    '{"id":"chatcmpl-2","object":"chat.completion.chunk","created":1765000001,' +
+        '"model":"gpt-5.4-mini","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,' +
+        '"function":{"arguments":"{\"city\": "}}]},"finish_reason":null}]}',
+    '{"id":"chatcmpl-2","object":"chat.completion.chunk","created":1765000001,' +
+        '"model":"gpt-5.4-mini","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,' +
+        '"function":{"arguments":"\"Paris\"}"}}]},"finish_reason":null}]}',
+    '{"id":"chatcmpl-2","object":"chat.completion.chunk","created":1765000001,' +
+        '"model":"gpt-5.4-mini","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,' +
+        '"id":"call_b","type":"function","function":{"name":"get_weather",' +
+        '"arguments":"{\"city\": \"Oslo\"}"}}]},"finish_reason":null}]}',
+    '{"id":"chatcmpl-2","object":"chat.completion.chunk","created":1765000001,' +
+        '"model":"gpt-5.4-mini","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}',
     '[DONE]'
 ];
 
@@ -99,7 +120,11 @@ func testStreamText() {
     def reply as json.Value init streamReply($last);
     testing.assertEqual(
         json.encode($reply),
-        '{"id":"chatcmpl-1","object":"chat.completion","created":1765000000,"model":"gpt-5.4-mini","choices":[{"index":0,"message":{"role":"assistant","content":"Hello there."},"finish_reason":"stop"}],"usage":{"prompt_tokens":9,"completion_tokens":3,"total_tokens":12,"prompt_tokens_details":{"cached_tokens":0},"completion_tokens_details":{"reasoning_tokens":0}}}');
+        '{"id":"chatcmpl-1","object":"chat.completion","created":1765000000,' +
+            '"model":"gpt-5.4-mini","choices":[{"index":0,"message":{"role":"assistant",' +
+            '"content":"Hello there."},"finish_reason":"stop"}],"usage":{"prompt_tokens":9,' +
+            '"completion_tokens":3,"total_tokens":12,"prompt_tokens_details":{"cached_tokens":0},' +
+            '"completion_tokens_details":{"reasoning_tokens":0}}}');
     testing.assertEqual(text($reply), "Hello there.");
     testing.assertEqual(finishReason($reply), "stop");
     testing.assertEqual(usage($reply).inputTokens, 9);
@@ -112,7 +137,8 @@ func testStreamText() {
             "|OpenAI-Organization=org-1");
     testing.assertEqual(
         json.encode(bodyOf($seen[0])),
-        '{"model":"gpt-5.4-mini","messages":[{"role":"user","content":"Say hello."}],"stream":true,"stream_options":{"include_usage":true}}');
+        '{"model":"gpt-5.4-mini","messages":[{"role":"user","content":"Say hello."}],' +
+            '"stream":true,"stream_options":{"include_usage":true}}');
 }
 
 func testStreamKeepsTheCallersStreamOptions() {
@@ -137,14 +163,23 @@ func testStreamToolCalls() {
     testing.assertEqual(len($chunks[0].toolCalls), 1);
     testing.assertEqual(
         $chunks[0].toolCalls[0],
-        ToolCallDelta{index: 0, id: "call_a", name: "get_weather", type: "function", arguments: ""});
+        ToolCallDelta{
+            index: 0,
+            id: "call_a",
+            name: "get_weather",
+            type: "function",
+            arguments: "",
+        });
     testing.assertEqual($chunks[1].toolCalls[0].arguments, '{"city": ');
     testing.assertEqual($chunks[3].toolCalls[0].index, 1);
     testing.assertEqual($chunks[4].finishReason, "tool_calls");
     def reply as json.Value init streamReply($chunks[len($chunks) - 1].stream);
     testing.assertEqual(
         json.encode(json.get($reply, "/choices/0/message")),
-        '{"role":"assistant","content":null,"tool_calls":[{"id":"call_a","type":"function","function":{"name":"get_weather","arguments":"{\"city\": \"Paris\"}"}},{"id":"call_b","type":"function","function":{"name":"get_weather","arguments":"{\"city\": \"Oslo\"}"}}]}');
+        '{"role":"assistant","content":null,"tool_calls":[{"id":"call_a","type":"function",' +
+            '"function":{"name":"get_weather","arguments":"{\"city\": \"Paris\"}"}},' +
+            '{"id":"call_b","type":"function","function":{"name":"get_weather",' +
+            '"arguments":"{\"city\": \"Oslo\"}"}}]}');
     def calls as list of ToolCall init toolCalls($reply);
     testing.assertEqual(len($calls), 2);
     testing.assertEqual(json.asString($calls[1].input, "/city"), "Oslo");
@@ -188,13 +223,17 @@ func testStreamAzureVersioned() {
     def seen as list of string init stopFake($f);
     testing.assertEqual(
         headOf($seen[0]),
-        "POST /openai/deployments/dep-4o/chat/completions?api-version=2024-10-21|Content-Type=application/json|api-key=azure-key-2");
+        "POST " +
+            "/openai/deployments/dep-4o/chat/completions?api-version=2024-10-21|Content-Type=" +
+            "application/json|api-key=azure-key-2");
 }
 
 func testStreamRefusedIsNotRetried() {
     def f as Fake init startFake({
-        "POST /v1/chat/completions": "429\nContent-Type: application/json\nretry-after-ms: 1500\nx-request-id: req_9\n\n" +
-            '{"error": {"message": "Rate limit reached", "type": "requests", "param": null, "code": "rate_limit_exceeded"}}'
+        "POST /v1/chat/completions": "429\nContent-Type: application/json\nretry-after-ms: 1500\n" +
+            "x-request-id: req_9\n\n" +
+            '{"error": {"message": "Rate limit reached", "type": "requests", "param": null,' +
+            ' "code": "rate_limit_exceeded"}}'
     });
     try {
         openStream(fakeClient($f), addUserText(newRequest("m"), "x"));
@@ -227,7 +266,8 @@ func testStreamErrorEvent() {
     testing.assertEqual($e.kind, "openai");
     testing.assertContains(
         $e.message,
-        "openai: stream \"m\": The server had an error (key ***) (in the stream, type server_error)");
+        "openai: stream \"m\": The server had an error (key ***) (in the stream," +
+            " type server_error)");
 }
 
 func testStreamEndedBeforeDone() {
@@ -319,4 +359,17 @@ func testChatPointsAtOpenStream() {
     } catch (e) {
         testing.assertContains($e.message, "use openStream");
     }
+}
+
+func testStreamNullErrorIsNoError() {
+    def f as Fake init startFake({
+        "POST /v1/chat/completions": sseAnswer([
+            '{"error":null,"choices":[{"index":0,"delta":{"content":"hi"}}]}',
+            "[DONE]"
+        ])
+    });
+    def all as list of Chunk init readAll(
+        openStream(fakeClient($f), addUserText(newRequest("m"), "x")));
+    testing.assertEqual(text(streamReply($all[len($all) - 1].stream)), "hi");
+    stopFake($f);
 }

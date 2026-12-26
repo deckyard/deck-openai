@@ -86,3 +86,18 @@ func testVectorsInIndexOrder() {
         }
     }
 }
+
+func testVectorsRefuseWhatIsNoVector() {
+    # 1.0 and NaN as little-endian float32
+    for (def bad in [
+        '{"data":[{"index":0,"embedding":"AACAPwAAwH8="}]}',
+        '{"data":[{"index":99999999999999999999999,"embedding":[1.5]}]}'
+    ]) {
+        try {
+            vectors(json.decode($bad));
+            missed($bad);
+        } catch (e) {
+            testing.assertEqual($e.kind, "openai");
+        }
+    }
+}

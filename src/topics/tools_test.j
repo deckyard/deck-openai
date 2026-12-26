@@ -92,7 +92,8 @@ func testToolLoopOverThreeTurns() {
     testing.assertEqual(json.asString($second, "/messages/1/tool_calls/1/id"), "call_gdzrooo1");
     testing.assertEqual(
         json.encode(json.get($second, "/messages/2")),
-        '{"role":"tool","tool_call_id":"call_zib463ui","content":"{\"city\":\"Paris\",\"tempC\":18}"}');
+        '{"role":"tool","tool_call_id":"call_zib463ui","content":"{\"city\":\"Paris\",' +
+            '\"tempC\":18}"}');
     testing.assertEqual(
         json.asString($second, "/messages/3/content"),
         '{"city":"Berlin","tempC":11}');
@@ -169,7 +170,8 @@ func testArgumentsEmptyOrAsAnObject() {
         '{"city":"Paris"}');
     testing.assertEqual(
         json.asString($second, "/messages/2/content"),
-        '{"error":"the arguments came as a JSON object, not as a JSON string; call the tool again"}');
+        '{"error":"the arguments came as a JSON object,' +
+            ' not as a JSON string; call the tool again"}');
     # "": the handler got {} (and answered that no city was given)
     testing.assertEqual(json.asString($second, "/messages/3/content"), '{"error":"no city given"}');
 }

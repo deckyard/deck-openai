@@ -12,7 +12,10 @@ export def const DEFAULT_BASE_URL as string init "https://api.openai.com/v1";
 /** How long one request may take, in milliseconds: 10 minutes, for long generations. */
 export def const DEFAULT_TIMEOUT_MS as int init 600000;
 
-/** How many times a request is retried on 408, 409, 429, 5xx or a network failure before the request was sent. */
+/**
+ * How many times a request is retried on 408, 409, 429, 5xx or a network failure before the request
+ * was sent.
+ */
 export def const DEFAULT_RETRIES as int init 2;
 
 /** The largest reply read, in bytes: 32 MiB. */
@@ -42,13 +45,16 @@ def const GENERIC_KINDS as list of string init ["limit", "timeout", "closed", "c
 
 # what an error message never shows: control characters and the bidi controls
 # that reorder a terminal line
-def const UNSHOWN as string init '[\x00-\x1f\x7f-\x9f\x{061c}\x{200b}-\x{200f}\x{2028}-\x{202e}\x{2060}-\x{2069}\x{feff}]';
+def const UNSHOWN as string init '[\x00-\x1f\x7f-\x9f\x{061c}\x{200b}-\x{200f}\x{2028}-\x{202e}' +
+    '\x{2060}-\x{2069}\x{feff}]';
 
 # an OpenAI-style secret key, masked in a server's message
 def const KEY_FORM as string init 'sk-[A-Za-z0-9_*.-]{4,}';
 
 # a base URL: http(s), a host, an optional port and plain path segments
-def const URL_FORM as string init '^(https?)://(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*)(:([0-9]{1,5}))?(/[A-Za-z0-9._~-]+)*$';
+def const URL_FORM as string init '^(https?)://(\[[0-9A-Fa-f:.]+\]|' +
+    '[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*)' +
+    '(:([0-9]{1,5}))?(/[A-Za-z0-9._~-]+)*$';
 
 # an Azure deployment name, which goes into the path
 def const DEPLOYMENT as string init '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$';
@@ -78,17 +84,22 @@ def const LOOPBACK as list of string init ["127.0.0.1", "localhost", "[::1]"];
  * or `azureVersioned`, change it with the `with*` functions. It holds the
  * API key: do not print it.
  *
- * @field baseUrl {string} the API's URL without a trailing slash, such as `https://api.openai.com/v1`; for `azureVersioned` the resource's endpoint
+ * @field baseUrl {string} the API's URL without a trailing slash, such as
+ *   `https://api.openai.com/v1`; for `azureVersioned` the resource's endpoint
  * @field apiKey {string} the key, `""` for a server that needs none
- * @field keyHeader {string} `"bearer"` (`Authorization: Bearer`) or `"api-key"` (Azure's `api-key` header)
- * @field azureVersion {string} the `api-version` of an `azureVersioned` client, which puts the deployment in the path; `""` otherwise
+ * @field keyHeader {string} `"bearer"` (`Authorization: Bearer`) or `"api-key"` (Azure's `api-key`
+ *   header)
+ * @field azureVersion {string} the `api-version` of an `azureVersioned` client, which puts the
+ *   deployment in the path; `""` otherwise
  * @field organization {string} the `OpenAI-Organization` header, `""` for none
  * @field project {string} the `OpenAI-Project` header, `""` for none
  * @field headers {map of string to string} more headers sent with every request
  * @field tls {net.TLSOptions} certificate checks for an `https` URL
- * @field allowPlainHttp {bool} whether plain `http` to another machine is allowed (the key then crosses the network in clear)
+ * @field allowPlainHttp {bool} whether plain `http` to another machine is allowed (the key then
+ *   crosses the network in clear)
  * @field timeoutMs {int} how long one attempt may take
- * @field retries {int} how many times a failed attempt is retried (408, 409, 429, 5xx, a network failure before the request was sent)
+ * @field retries {int} how many times a failed attempt is retried (408, 409, 429, 5xx, a network
+ *   failure before the request was sent)
  * @field maxBytes {int} the largest reply read
  * @field maxToolInput {int} the largest tool input, in bytes, a tool loop hands to a handler
  */
@@ -116,12 +127,18 @@ export def struct Client {
  * @field kind {string} always "openai"
  * @field message {string} `openai: <request>: <why>`, with `(HTTP nnn)` when the server answered
  * @field status {int} the HTTP status, 0 when no server answered or the deck refused locally
- * @field type {string} the error's `type`, such as `invalid_request_error` or `insufficient_quota`; `""` when absent
- * @field code {string} the error's `code`, such as `model_not_found` or `rate_limit_exceeded` (a number is given as its digits); `""` when absent
+ * @field type {string} the error's `type`, such as `invalid_request_error` or `insufficient_quota`;
+ *   `""` when absent
+ * @field code {string} the error's `code`, such as `model_not_found` or `rate_limit_exceeded` (a
+ *   number is given as its digits); `""` when absent
  * @field param {string} the request field the error is about, such as `messages`; `""` when absent
- * @field requestId {string} the `x-request-id` (or Azure's `apim-request-id`) header, for the provider's support; `""` when absent
- * @field retryAfterMs {int} how long the server asked to wait (`retry-after-ms`, else `retry-after` in seconds or as an HTTP date), in milliseconds; 0 when it named no wait
- * @field limits {map of string to string} the server's rate-limit headers, names lower-cased: `x-ratelimit-limit-requests`, `x-ratelimit-remaining-tokens`, `x-ratelimit-reset-requests`, ..., `retry-after`, `retry-after-ms`; empty when it sent none
+ * @field requestId {string} the `x-request-id` (or Azure's `apim-request-id`) header, for the
+ *   provider's support; `""` when absent
+ * @field retryAfterMs {int} how long the server asked to wait (`retry-after-ms`, else `retry-after`
+ *   in seconds or as an HTTP date), in milliseconds; 0 when it named no wait
+ * @field limits {map of string to string} the server's rate-limit headers, names lower-cased:
+ *   `x-ratelimit-limit-requests`, `x-ratelimit-remaining-tokens`, `x-ratelimit-reset-requests`,
+ *   ..., `retry-after`, `retry-after-ms`; empty when it sent none
  */
 export def struct OpenaiError {
     kind as string,
@@ -208,6 +225,26 @@ func shown(s as string) {
 }
 
 /**
+ * A URL quoted for an error message, without what may be a secret: the
+ * user and password before the host, and the query.
+ *
+ * @param url {string} the URL
+ * @return {string} the URL in double quotes, those parts as `***`
+ */
+func shownUrl(url as string) {
+    def text as string init $url;
+    def at as int init strings.lastIndexOf($text, "@");
+    if ($at >= 0) {
+        $text = "***@" + $text[$at + 1..];
+    }
+    def query as int init strings.indexOf($text, "?");
+    if ($query >= 0) {
+        $text = $text[..$query] + "?***";
+    }
+    return shown($text);
+}
+
+/**
  * Refuse an int outside a range.
  *
  * @param value {int} the value
@@ -254,7 +291,7 @@ func baseOf(url as string, what as string) {
         (convert.toInt($m.groups[6]) < 1 or convert.toInt($m.groups[6]) > 65535))) {
         fail($what +
             " is http(s)://host[:port][/path], port 1 to 65535, the path plain segments, got " +
-            shown($url));
+            shownUrl($url));
     }
     return $base;
 }
@@ -269,7 +306,8 @@ func baseOf(url as string, what as string) {
  * @throws {OpenaiError} when the key holds a control character
  * @example
  *   def c as openai.Client init openai.client(os.getEnv("OPENAI_API_KEY"));
- *   def local as openai.Client init openai.withBaseUrl(openai.client(""), "http://127.0.0.1:11434/v1");
+ *   def local as openai.Client init openai.withBaseUrl(openai.client(""),
+ *       "http://127.0.0.1:11434/v1");
  */
 export func client(apiKey as string) as Client {
     checkHeaderValue($apiKey, "the API key");
@@ -317,9 +355,11 @@ export func withBaseUrl(c as Client, url as string) as Client {
  * @param endpoint {string} the resource's endpoint, such as `https://myres.openai.azure.com`
  * @param apiKey {string} the resource's key
  * @return {Client} the client
- * @throws {OpenaiError} when the endpoint is not an http(s) URL or already ends in `/openai` or `/openai/v1`
+ * @throws {OpenaiError} when the endpoint is not an http(s) URL or already ends in `/openai` or
+ *   `/openai/v1`
  * @example
- *   def az as openai.Client init openai.azure("https://myres.openai.azure.com", os.getEnv("AZURE_OPENAI_API_KEY"));
+ *   def az as openai.Client init openai.azure("https://myres.openai.azure.com",
+ *       os.getEnv("AZURE_OPENAI_API_KEY"));
  */
 export func azure(endpoint as string, apiKey as string) as Client {
     def c as Client init client($apiKey);
@@ -361,7 +401,9 @@ export func azureVersioned(endpoint as string, apiKey as string, apiVersion as s
 func azureEndpoint(endpoint as string) {
     def base as string init baseOf($endpoint, "an Azure endpoint");
     if (strings.endsWith($base, "/openai") or strings.endsWith($base, "/openai/v1")) {
-        fail("an Azure endpoint is the resource's root, without /openai: got " + shown($endpoint));
+        fail(
+            "an Azure endpoint is the resource's root, without /openai: got " +
+                shownUrl($endpoint));
     }
     return $base;
 }
@@ -521,7 +563,7 @@ export func withMaxToolInput(c as Client, most as int) as Client {
 func checkPlain(c as Client) {
     def m as regex.Match init regex.find(URL_FORM, $c.baseUrl);
     if ($m.start < 0) {
-        fail("the client's base URL was changed to " + shown($c.baseUrl) + ": use withBaseUrl");
+        fail("the client's base URL was changed to " + shownUrl($c.baseUrl) + ": use withBaseUrl");
     }
     if ($m.groups[0] == "http" and not $c.allowPlainHttp and
         not lists.contains(LOOPBACK, strings.lower($m.groups[1]))) {
@@ -536,8 +578,10 @@ func checkPlain(c as Client) {
  * `api-version`.
  *
  * @param c {Client} the client
- * @param path {string} the path below the base URL, such as `/chat/completions`, with an optional query
- * @param deployment {string} the request's model, which an `azureVersioned` client puts in the path; `""` for a path without one
+ * @param path {string} the path below the base URL, such as `/chat/completions`, with an optional
+ *   query
+ * @param deployment {string} the request's model, which an `azureVersioned` client puts in the
+ *   path; `""` for a path without one
  * @return {string} the URL
  */
 func urlOf(c as Client, path as string, deployment as string) {
@@ -601,7 +645,8 @@ func headersOf(c as Client, hasBody as bool) {
  * kept the request from the server.
  *
  * @field response {http.BytesResponse} the response, any status; empty when `failed`
- * @field failed {bool} whether the request never reached the server (a `net.NetError` with `sent` false), so another attempt is safe
+ * @field failed {bool} whether the request never reached the server (a `net.NetError` with `sent`
+ *   false), so another attempt is safe
  * @field error {net.NetError} that failure, passed on as it is when no retry is left
  */
 def struct Attempt {
@@ -836,7 +881,8 @@ func waitOf(value as string, unit as int) {
  * The wait until an HTTP date (RFC 9110 IMF-fixdate).
  *
  * @param value {string} the date, such as `Wed, 21 Oct 2026 07:28:00 GMT`
- * @return {int} milliseconds from now, 0 for a date passed, at most MAX_NAMED_WAIT_MS; -1 when it is not such a date
+ * @return {int} milliseconds from now, 0 for a date passed, at most MAX_NAMED_WAIT_MS; -1 when it
+ *   is not such a date
  */
 func dateWait(value as string) {
     if (not regex.matches(
@@ -1032,7 +1078,7 @@ func failStatus(r as http.BytesResponse, what as string, key as string) {
 func scalarAt(v as json.Value, ptr as string) {
     match (json.typeOf($v, $ptr)) {
         when "string" { return json.asString($v, $ptr); }
-        when "int" { return convert.toString(json.asInt($v, $ptr)); }
+        when "int" { return json.encode(json.get($v, $ptr)); }
         else { return ""; }
     }
 }
@@ -1072,7 +1118,11 @@ func intAt(v as json.Value, ptr as string, what as string) {
     if ($t != "int") {
         fail($what + ": " + shown($ptr) + " is a " + $t + ", not an integer");
     }
-    return json.asInt($v, $ptr);
+    try {
+        return json.asInt($v, $ptr);
+    } catch (e) {
+        fail($what + ": " + shown($ptr) + " is an integer past 64 bits");
+    }
 }
 
 /**
@@ -1096,7 +1146,8 @@ func listAt(v as json.Value, ptr as string, what as string) {
  *
  * @field id {string} the id a request names, such as `gpt-5.4-mini` or `qwen2.5:0.5b`
  * @field created {int} when it was created, Unix seconds; 0 when the server does not say
- * @field ownedBy {string} who owns it, such as `openai`, `system` or `library`; `""` when the server does not say
+ * @field ownedBy {string} who owns it, such as `openai`, `system` or `library`; `""` when the
+ *   server does not say
  */
 export def struct Model {
     id as string,
@@ -1160,7 +1211,8 @@ export func call(c as Client, method as string, path as string, body as json.Val
     }
     if (not strings.startsWith($path, "/") or strings.startsWith($path, "//") or
         regex.matches('(^|/)(\.|%2[eE]){1,2}(/|$|\?)|[\x00-\x20\x7f#\\]', $path)) {
-        fail("call: the path starts with one /, without . or .. segments (also as %2e), spaces, control characters, # or \\, got " +
+        fail("call: the path starts with one /, without . or .. segments (also as %2e), spaces," +
+            " control characters, # or \\, got " +
             shown($path));
     }
     def text as string init "";

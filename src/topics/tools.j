@@ -12,12 +12,16 @@ export def const MAX_TURNS as int init 100;
 /**
  * What a tool loop ended with.
  *
- * @field reply {json.Value} the last reply, the one without tool calls when the model finished: read it with `text`, `refusal`, `parsed`
- * @field request {json.Value} the request with every turn added: the replies and the tool results, the last reply included; add a message and `chat` it to go on
+ * @field reply {json.Value} the last reply, the one without tool calls when the model finished:
+ *   read it with `text`, `refusal`, `parsed`
+ * @field request {json.Value} the request with every turn added: the replies and the tool results,
+ *   the last reply included; add a message and `chat` it to go on
  * @field turns {int} the chat requests sent
  * @field calls {int} the tool calls run, malformed ones included
  * @field usage {Usage} the tokens of every request of the loop, summed
- * @field stopped {string} `""` when the model finished (a reply without tool calls), `"maxTurns"` when the loop stopped at `maxTurns` with the model still calling tools: `reply` is then the last reply, whose calls were run and answered in `request`
+ * @field stopped {string} `""` when the model finished (a reply without tool calls), `"maxTurns"`
+ *   when the loop stopped at `maxTurns` with the model still calling tools: `reply` is then the
+ *   last reply, whose calls were run and answered in `request`
  */
 export def struct ToolRun {
     reply as json.Value,
@@ -122,7 +126,8 @@ export func runTools(
  *
  * @param c {Client} the client
  * @param request {json.Value} the request, with its tools
- * @param handler {func} `func(name as string, input as json.Value, context as json.Value)` returning `json.Value`
+ * @param handler {func} `func(name as string, input as json.Value, context as json.Value)`
+ *   returning `json.Value`
  * @param context {json.Value} the context
  * @param maxTurns {int} the most chat requests to send, 1 to `MAX_TURNS`
  * @return {ToolRun} the last reply, the whole conversation, and why it stopped
@@ -233,7 +238,8 @@ func runCall(
             if ($bad == "a JSON map") {
                 # only arguments sent as a JSON object, not as a string, get here
                 return toolError(
-                    "the arguments came as a JSON object, not as a JSON string; call the tool again");
+                    "the arguments came as a JSON object," +
+                        " not as a JSON string; call the tool again");
             }
         } catch (e) {
             if (lists.contains(GENERIC_KINDS, $e.kind)) {

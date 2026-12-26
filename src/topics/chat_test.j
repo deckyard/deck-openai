@@ -6,7 +6,9 @@
 # include.
 
 # the weather tool's parameters
-def const WEATHER_SCHEMA as string init '{"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"], "additionalProperties": false}';
+def const WEATHER_SCHEMA as string init '{"type": "object",' +
+    ' "properties": {"city": {"type": "string"}}, "required": ["city"],' +
+    ' "additionalProperties": false}';
 
 func testBuildersWriteTheApiFields() {
     def req as json.Value init newRequest("gpt-6-astra");
@@ -22,11 +24,21 @@ func testBuildersWriteTheApiFields() {
     $req = json.set($req, "/reasoning_effort", "low");
     testing.assertEqual(
         json.encode($req),
-        '{"model":"gpt-6-astra","messages":[{"role":"developer","content":"Be brief."},{"role":"user","content":"Weather in {Paris}?"},{"role":"tool","tool_call_id":"call_1","content":"{\"tempC\":18}"},{"role":"tool","tool_call_id":"call_2","content":"sunny"}],"tools":[{"type":"function","function":{"name":"get_weather","description":"Current weather","parameters":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"],"additionalProperties":false},"strict":true}},{"type":"function","function":{"name":"now","parameters":{"type":"object","properties":{}}}}],"max_completion_tokens":300,"reasoning_effort":"low"}');
+        '{"model":"gpt-6-astra","messages":[{"role":"developer","content":"Be brief."},' +
+            '{"role":"user","content":"Weather in {Paris}?"},{"role":"tool",' +
+            '"tool_call_id":"call_1","content":"{\"tempC\":18}"},{"role":"tool",' +
+            '"tool_call_id":"call_2","content":"sunny"}],"tools":[{"type":"function",' +
+            '"function":{"name":"get_weather","description":"Current weather",' +
+            '"parameters":{"type":"object","properties":{"city":{"type":"string"}},' +
+            '"required":["city"],"additionalProperties":false},"strict":true}},' +
+            '{"type":"function","function":{"name":"now","parameters":{"type":"object",' +
+            '"properties":{}}}}],"max_completion_tokens":300,"reasoning_effort":"low"}');
     def s as json.Value init setSchema(newRequest("m"), "city", json.decode(WEATHER_SCHEMA), true);
     testing.assertEqual(
         json.encode(json.get($s, "/response_format")),
-        '{"type":"json_schema","json_schema":{"name":"city","schema":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"],"additionalProperties":false},"strict":true}}');
+        '{"type":"json_schema","json_schema":{"name":"city","schema":{"type":"object",' +
+            '"properties":{"city":{"type":"string"}},"required":["city"],' +
+            '"additionalProperties":false},"strict":true}}');
 }
 
 func testBuildersRefuseMalformedInput() {
@@ -83,7 +95,8 @@ func testSystemAndUserText() {
 }
 
 func testCustomToolsAreAccepted() {
-    def custom as json.Value init json.decode('{"type": "custom", "custom": {"name": "sql", "description": "SQL"}}');
+    def custom as json.Value init json.decode('{"type": "custom", "custom": {"name": "sql",' +
+        ' "description": "SQL"}}');
     testing.assertEqual(json.get(addTool(newRequest("m"), $custom), "/tools/0"), $custom);
 }
 
@@ -168,7 +181,8 @@ func testRefusal() {
     def again as json.Value init addReply(newRequest("m"), $reply);
     testing.assertEqual(
         json.encode(json.get($again, "/messages/0")),
-        '{"role":"assistant","content":null,"refusal":"I am sorry, I cannot assist with that request."}');
+        '{"role":"assistant","content":null,"refusal":"I am sorry,' +
+            ' I cannot assist with that request."}');
 }
 
 func testParsedStructuredOutput() {
@@ -219,7 +233,8 @@ func testCustomAndMalformedToolCalls() {
     testing.assertTrue(json.isNull($calls[1].input));
     testing.assertTrue($calls[1].raw != "");
     def one as json.Value init json.decode(
-        '{"choices": [{"message": {"tool_calls": [{"id": "a", "type": "function", "function": {"name": "f", "arguments": ""}}]}}]}');
+        '{"choices": [{"message": {"tool_calls": [{"id": "a", "type": "function",' +
+            ' "function": {"name": "f", "arguments": ""}}]}}]}');
     def at as string init "/choices/0/message/tool_calls/0/function/arguments";
     for (def odd in ["[1]", "\"x\"", "null", "\{"]) {
         def call as ToolCall init toolCalls(json.set($one, $at, $odd))[0];
@@ -247,8 +262,10 @@ func testCustomAndMalformedToolCalls() {
         testing.assertEqual($e.kind, "limit");
     }
     for (def bad in [
-        '{"choices": [{"message": {"tool_calls": [{"id": "a", "type": "web", "function": {"name": "f"}}]}}]}',
-        '{"choices": [{"message": {"tool_calls": [{"id": "", "type": "function", "function": {"name": "f", "arguments": "{}"}}]}}]}'
+        '{"choices": [{"message": {"tool_calls": [{"id": "a", "type": "web",' +
+            ' "function": {"name": "f"}}]}}]}',
+        '{"choices": [{"message": {"tool_calls": [{"id": "", "type": "function",' +
+            ' "function": {"name": "f", "arguments": "{}"}}]}}]}'
     ]) {
         try {
             toolCalls(json.decode($bad));
@@ -263,7 +280,10 @@ func testAddReplyKeepsOnlyTheRequestFields() {
     def req as json.Value init addReply(newRequest("m"), json.decode(TOOLS_OLLAMA));
     testing.assertEqual(
         json.encode(json.get($req, "/messages/0")),
-        '{"role":"assistant","content":"","tool_calls":[{"id":"call_zib463ui","type":"function","function":{"name":"get_weather","arguments":"{\"city\":\"Paris\"}"}},{"id":"call_gdzrooo1","type":"function","function":{"name":"get_weather","arguments":"{\"city\":\"Berlin\"}"}}]}');
+        '{"role":"assistant","content":"","tool_calls":[{"id":"call_zib463ui","type":"function",' +
+            '"function":{"name":"get_weather","arguments":"{\"city\":\"Paris\"}"}},' +
+            '{"id":"call_gdzrooo1","type":"function","function":{"name":"get_weather",' +
+            '"arguments":"{\"city\":\"Berlin\"}"}}]}');
     $req = addReply($req, json.decode(CHAT_DOCS));
     testing.assertEqual(
         json.encode(json.get($req, "/messages/1")),
@@ -282,14 +302,16 @@ func testAddReplyKeepsOnlyTheRequestFields() {
         "hm");
     testing.assertEqual(
         json.encode(json.get(addReply(newRequest("m"), $thought), "/messages/0")),
-        '{"role":"assistant","content":"The capital of France is Paris.","reasoning_content":"Paris, surely."}');
+        '{"role":"assistant","content":"The capital of France is Paris.",' +
+            '"reasoning_content":"Paris, surely."}');
 }
 
 func testContentPartsAndMissingChoices() {
     testing.assertEqual(text(json.decode(PARTS)), "Hello, world");
     testing.assertEqual(
         text(json.decode(TOOLS_OLLAMA_DONE)),
-        "The weather in Paris is currently at 18°C with a cloudy sky. In Berlin, it's at 11°C with a rainy sky.");
+        "The weather in Paris is currently at 18°C with a cloudy sky. In Berlin," +
+            " it's at 11°C with a rainy sky.");
     for (def bad in [NO_CHOICES, '{"object": "chat.completion"}', '{"choices": [{"index": 0}]}']) {
         try {
             text(json.decode($bad));
