@@ -19,11 +19,12 @@ def const MAX_STREAM_CALLS as int init 1024;
  * @field head {json.Value} the chunks' fields other than `choices` and `usage`, as they arrived
  *   (`id`, `model`, `created`, ...)
  * @field calls {list of json.Value} the tool calls so far, their arguments not yet set
- * @field arguments {list of string} each tool call's arguments (or custom input) so far
- * @field content {string} the message's text so far
- * @field reasoning {string} the reasoning text so far (`reasoning_content`, or `reasoning` as some
- *   servers name it)
- * @field refusal {string} the refusal so far
+ * @field arguments {list of list of string} each tool call's arguments (or custom input) so far, in
+ *   the pieces `grown` keeps
+ * @field content {list of string} the message's text so far, in such pieces
+ * @field reasoning {list of string} the reasoning text so far (`reasoning_content`, or `reasoning`
+ *   as some servers name it), in such pieces
+ * @field refusal {list of string} the refusal so far, in such pieces
  * @field finish {string} the finish reason, once sent
  * @field usage {json.Value} the `usage` object, once sent; JSON `null` before
  * @field reply {json.Value} the whole reply as a `chat.completion`, once `done`
@@ -35,10 +36,10 @@ export def struct Stream {
     key as string,
     head as json.Value,
     calls as list of json.Value,
-    arguments as list of string,
-    content as string,
-    reasoning as string,
-    refusal as string,
+    arguments as list of list of string,
+    content as list of string,
+    reasoning as list of string,
+    refusal as list of string,
     finish as string,
     usage as json.Value,
     reply as json.Value,
@@ -136,9 +137,9 @@ export func openStream(c as Client, request as json.Value) as Stream {
         head: json.map(),
         calls: [],
         arguments: [],
-        content: "",
-        reasoning: "",
-        refusal: "",
+        content: [],
+        reasoning: [],
+        refusal: [],
         finish: "",
         usage: $none,
         reply: $none,
@@ -215,7 +216,8 @@ func streamFailure(
  * @return {Chunk} the piece and the stream to read on from
  * @throws {OpenaiError} when the server sends an error event (status 200, its type and code) or a
  *   malformed chunk
- * @throws {Error} kind "closed" when the stream ends before `[DONE]`; "limit" for an event over 16
+ * @throws {Error} kind "closed" when the stream ends before `[DONE]`, or at `[DONE]` without a
+ *   finish reason; "limit" for an event over 16
  *   MiB or a stream over the client's `maxBytes`; "timeout", "net" and "cancelled" unchanged
  * @example
  *   while (true) {
@@ -293,6 +295,12 @@ func emptyChunk(s as Stream, done as bool) as Chunk {
 func chunkOf(s as Stream, ev as sse.Event) as Chunk {
     def st as Stream init $s;
     if (strings.trim($ev.data) == "[DONE]") {
+        if ($st.finish == "") {
+            throw Error{
+                kind: "closed",
+                message: "openai: " + $st.what + ": the stream ended without a finish reason"
+            };
+        }
         $st.reply = assembled($st);
         $st.done = true;
         return emptyChunk($st, true);
@@ -335,16 +343,17 @@ func chunkOf(s as Stream, ev as sse.Event) as Chunk {
         }
     }
     $st = $ch.stream;
-    $st.content = $st.content + $ch.text;
-    $st.reasoning = $st.reasoning + $ch.reasoning;
-    $st.refusal = $st.refusal + $ch.refusal;
+    $st.content = grown($st.content, $ch.text);
+    $st.reasoning = grown($st.reasoning, $ch.reasoning);
+    $st.refusal = grown($st.refusal, $ch.refusal);
     $ch.stream = $st;
     return $ch;
 }
 
 /**
  * Take in one choice of a chunk: its delta's text, reasoning, refusal and
- * tool call pieces, and its finish reason.
+ * tool call pieces, and its finish reason. A choice without an `index` or a
+ * `delta` is taken: servers leave out a zero and an empty object.
  *
  * @param ch {Chunk} the chunk so far, its `stream` the stream so far
  * @param c {json.Value} the choice
@@ -353,7 +362,15 @@ func chunkOf(s as Stream, ev as sse.Event) as Chunk {
 func choiceTaken(ch as Chunk, c as json.Value) as Chunk {
     def out as Chunk init $ch;
     def st as Stream init $out.stream;
-    if (json.typeOf($c, "/index") == "int" and intAt($c, "/index", $st.what) != 0) {
+    if (json.typeOf($c) != "map") {
+        fail($st.what + ": a chunk's choice is a " + json.typeOf($c) + ", not an object");
+    }
+    def dt as string init json.typeOf($c, "/delta");
+    if ($dt != "map" and $dt != "missing" and $dt != "null") {
+        fail($st.what + ": a choice's delta is a " + $dt + ", not an object");
+    }
+    def it as string init json.typeOf($c, "/index");
+    if ($it != "missing" and ($it != "int" or intAt($c, "/index", $st.what) != 0)) {
         fail($st.what + ": a chunk holds a choice other than the first");
     }
     $out.text = $out.text + stringAt($c, "/delta/content");
@@ -362,7 +379,9 @@ func choiceTaken(ch as Chunk, c as json.Value) as Chunk {
     $out.refusal = $out.refusal + stringAt($c, "/delta/refusal");
     if (json.typeOf($c, "/finish_reason") == "string") {
         $out.finishReason = json.asString($c, "/finish_reason");
-        $st.finish = $out.finishReason;
+        if ($out.finishReason != "") {
+            $st.finish = $out.finishReason;
+        }
     }
     if (json.typeOf($c, "/delta/tool_calls") == "list") {
         for (def j in 0..json.length($c, "/delta/tool_calls")) {
@@ -375,6 +394,44 @@ func choiceTaken(ch as Chunk, c as json.Value) as Chunk {
     }
     $out.stream = $st;
     return $out;
+}
+
+/**
+ * Add a piece to a text that grows with every event. The text is kept as a
+ * short list, entry `k` either `""` or 2^k pieces joined, later entries the
+ * older text: a stream is a value and copied from event to event, so one
+ * string, or one entry per piece, would be copied whole each time.
+ *
+ * @param parts {list of string} the text so far, `[]` to start
+ * @param piece {string} the piece, `""` for none
+ * @return {list of string} the text with the piece; `joined` reads it
+ */
+func grown(parts as list of string, piece as string) as list of string {
+    if ($piece == "") {
+        return $parts;
+    }
+    def out as list of string init $parts;
+    def carry as string init $piece;
+    for (def k in 0..len($out)) {
+        if ($out[$k] == "") {
+            $out[$k] = $carry;
+            return $out;
+        }
+        $carry = $out[$k] + $carry;
+        $out[$k] = "";
+    }
+    $out[] = $carry;
+    return $out;
+}
+
+/**
+ * The text `grown` built up.
+ *
+ * @param parts {list of string} its pieces
+ * @return {string} the text
+ */
+func joined(parts as list of string) as string {
+    return strings.join(lists.reverse($parts), "");
 }
 
 /**
@@ -483,7 +540,7 @@ func callTaken(s as Stream, d as ToolCallDelta) as Stream {
     def st as Stream init $s;
     if ($d.index == len($st.calls)) {
         $st.calls[] = json.map({"id": "", "type": "function"});
-        $st.arguments[] = "";
+        $st.arguments[] = [];
     }
     def call as json.Value init $st.calls[$d.index];
     if ($d.id != "") {
@@ -496,7 +553,7 @@ func callTaken(s as Stream, d as ToolCallDelta) as Stream {
         $call = json.set($call, "/name", stringAt($call, "/name") + $d.name);
     }
     $st.calls[$d.index] = $call;
-    $st.arguments[$d.index] = $st.arguments[$d.index] + $d.arguments;
+    $st.arguments[$d.index] = grown($st.arguments[$d.index], $d.arguments);
     return $st;
 }
 
@@ -508,16 +565,16 @@ func callTaken(s as Stream, d as ToolCallDelta) as Stream {
  */
 func assembled(s as Stream) as json.Value {
     def msg as json.Value init json.map({"role": "assistant"});
-    if ($s.content != "" or len($s.calls) == 0) {
-        $msg = json.set($msg, "/content", $s.content);
+    if (len($s.content) > 0 or len($s.calls) == 0) {
+        $msg = json.set($msg, "/content", joined($s.content));
     } else {
         $msg = json.set($msg, "/content", json.decode("null"));
     }
-    if ($s.refusal != "") {
-        $msg = json.set($msg, "/refusal", $s.refusal);
+    if (len($s.refusal) > 0) {
+        $msg = json.set($msg, "/refusal", joined($s.refusal));
     }
-    if ($s.reasoning != "") {
-        $msg = json.set($msg, "/reasoning_content", $s.reasoning);
+    if (len($s.reasoning) > 0) {
+        $msg = json.set($msg, "/reasoning_content", joined($s.reasoning));
     }
     if (len($s.calls) > 0) {
         def calls as list of json.Value init [];
@@ -527,10 +584,11 @@ func assembled(s as Stream) as json.Value {
             def type as string init stringAt($c, "/type");
             $out = json.set($out, "/type", $type);
             def fn as json.Value init json.map({"name": stringAt($c, "/name")});
+            def args as string init joined($s.arguments[$i]);
             if ($type == "custom") {
-                $out = json.set($out, "/custom", json.set($fn, "/input", $s.arguments[$i]));
+                $out = json.set($out, "/custom", json.set($fn, "/input", $args));
             } else {
-                $out = json.set($out, "/function", json.set($fn, "/arguments", $s.arguments[$i]));
+                $out = json.set($out, "/function", json.set($fn, "/arguments", $args));
             }
             $calls[] = $out;
         }

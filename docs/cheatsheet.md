@@ -180,10 +180,10 @@ the API's own fields.
 | `key as string` | the client's key, masked in messages |
 | `head as json.Value` | the chunks' fields other than `choices` and `usage` |
 | `calls as list of json.Value` | the tool calls so far, without their arguments |
-| `arguments as list of string` | each tool call's arguments so far |
-| `content as string` | the text so far |
-| `reasoning as string` | the reasoning text so far |
-| `refusal as string` | the refusal so far |
+| `arguments as list of list of string` | each tool call's arguments so far, in internal pieces |
+| `content as list of string` | the text so far, in internal pieces |
+| `reasoning as list of string` | the reasoning text so far, in internal pieces |
+| `refusal as list of string` | the refusal so far, in internal pieces |
 | `finish as string` | the finish reason, once sent |
 | `usage as json.Value` | the `usage` object, once sent; JSON `null` before |
 | `reply as json.Value` | the whole reply, once `done` |

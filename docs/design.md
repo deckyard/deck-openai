@@ -86,9 +86,17 @@ Out of scope, on purpose:
   sibling decks and `@deckyard/llm`. `stream_options.include_usage` is
   set unless the request has `stream_options`, so the usage arrives. One
   choice only: `n` other than 1 is refused, and a chunk for another
-  choice is malformed. A stream must end with `[DONE]`; one that ends
-  before is kind `"closed"`, even after a finish reason, since the usage
-  may still be due.
+  choice is malformed, as is a choice or a `delta` that is not an object; a
+  choice without an `index` or a `delta` is read, since some servers leave
+  out a zero and an empty object. A stream must end with `[DONE]`; one that
+  ends before is kind `"closed"`, even after a finish reason, since the usage
+  may still be due, and so is a `[DONE]` without a finish reason before it.
+- **Streamed text is kept in pieces.** A `Stream` is a value, copied from
+  event to event, so one growing string costs quadratic time, and a list with
+  one entry per event does too. `grown` merges pieces like a binary counter
+  (entry `k` is empty or 2^k pieces), which keeps the list under 32 entries
+  and copies each byte about log2 of the event count times; `joined` puts the
+  text together once, at `[DONE]`.
 - **Retries are the deck's own**, not those of `http.send`, because the
   API's `retry-after-ms` header and the safety rule below need them.
 

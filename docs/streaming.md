@@ -65,8 +65,8 @@ status, type, code and the wait the server asked for, as `chat` does,
 after one attempt: retry a 429 or 5xx yourself after `retryAfterMs` if you
 want to. A failure the server reports after the stream began (an `error`
 event) is an `OpenaiError` with status 200. A stream that ends before
-`[DONE]` is kind `"closed"`; `"net"`, `"timeout"` and `"cancelled"` pass
-on unchanged. After any error the connection is closed.
+`[DONE]`, or without a finish reason, is kind `"closed"`; `"net"`,
+`"timeout"` and `"cancelled"` pass on unchanged. After any error the connection is closed.
 
 `closeStream` ends a stream early; from another task it ends a `next`
 waiting there with kind `"closed"`.

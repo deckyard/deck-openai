@@ -282,12 +282,61 @@ func testStreamMalformedEvents() {
         '[1]',
         '{"choices": {}}',
         '{"choices": [{"index": 1, "delta": {"content": "x"}}]}',
+        '{"choices": [{"index": 1e30, "delta": {"content": "x"}}]}',
+        '{"choices": [{"index": "0", "delta": {"content": "x"}}]}',
+        '{"choices": ["x"]}',
+        '{"choices": [{"index": 0, "delta": "x"}]}',
         '{"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 2}]}}]}',
         '{"choices": [{"index": 0, "delta": {"tool_calls": [{"function": {}}]}}]}'
     ]) {
         def e as Error init streamError(sseAnswer([$bad, '[DONE]']), client(KEY));
         testing.assertEqual($e.kind, "openai");
     }
+}
+
+func testStreamWithoutAFinishReason() {
+    def text as string init '{"choices":[{"index":0,"delta":{"content":"a"}}]}';
+    for (def events in [["[DONE]"], [$text, "[DONE]"]]) {
+        def e as Error init streamError(sseAnswer($events), client(KEY));
+        testing.assertEqual($e.kind, "closed");
+        testing.assertContains($e.message, "ended without a finish reason");
+    }
+}
+
+# Some servers leave out a zero index and an empty delta, or send "" as the
+# finish reason of a chunk that has none.
+func testStreamOmittedMembers() {
+    def f as Fake init startFake({
+        "POST /v1/chat/completions": sseAnswer([
+            '{"choices":[{"delta":{"content":"a"},"finish_reason":""}]}',
+            '{"choices":[{"index":0,"finish_reason":"stop"}]}',
+            '{"choices":[{"index":0,"delta":null,"finish_reason":""}]}',
+            "[DONE]"
+        ])
+    });
+    def all as list of Chunk init readAll(
+        openStream(fakeClient($f), addUserText(newRequest("m"), "x")));
+    def reply as json.Value init streamReply($all[len($all) - 1].stream);
+    testing.assertEqual([text($reply), finishReason($reply)], ["a", "stop"]);
+    stopFake($f);
+}
+
+# The pieces come out in order, whatever their number, and stay few: each event
+# copies the list.
+func testStreamedPieces() {
+    def parts as list of string init [];
+    def want as list of string init [];
+    testing.assertEqual(joined($parts), "");
+    for (def i in 0..1000) {
+        def piece as string init convert.toString($i) + ",";
+        $parts = grown(grown($parts, $piece), "");
+        $want[] = $piece;
+        testing.assertTrue(len($parts) <= 10);
+        if ($i % 37 == 0) {
+            testing.assertEqual(joined($parts), strings.join($want, ""));
+        }
+    }
+    testing.assertEqual(joined($parts), strings.join($want, ""));
 }
 
 func testStreamCap() {
@@ -364,7 +413,7 @@ func testChatPointsAtOpenStream() {
 func testStreamNullErrorIsNoError() {
     def f as Fake init startFake({
         "POST /v1/chat/completions": sseAnswer([
-            '{"error":null,"choices":[{"index":0,"delta":{"content":"hi"}}]}',
+            '{"error":null,"choices":[{"index":0,"delta":{"content":"hi"},"finish_reason":"stop"}]}',
             "[DONE]"
         ])
     });
