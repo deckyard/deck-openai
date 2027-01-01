@@ -285,7 +285,7 @@ func testKeyNeverInAMessage() {
         testing.assertFalse(strings.contains($e.message, "secret"));
     }
     testing.assertEqual(cleaned("key sk-proj-AbCd1234efgh and more", 100), "key sk-*** and more");
-    testing.assertEqual(cleaned("a\nb‮", 100), "a?b?");
+    testing.assertEqual(cleaned("a\nb\u202e", 100), "a?b?");
 }
 
 func testPlainHttpOnlyToLoopback() {
